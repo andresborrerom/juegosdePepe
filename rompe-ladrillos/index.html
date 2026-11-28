@@ -112,10 +112,10 @@
   const VELOCIDAD_MAXIMA_BOLA = 12;
   const VIDAS_INICIALES = 3;
   // Ladrillos especiales (ideas de Pepe). Cuántos hay de cada tipo en cada país:
-  const LADRILLOS_DE_VIDA_POR_PAIS = 1;     // ❤  al romperlos ganas una vida...
-  const PROBABILIDAD_DE_VIDA = 0.4;         // ...pero solo aparecen algunas veces (0.4 = 4 de cada 10 países)
+  const LADRILLOS_DE_VIDA_POR_PAIS = 2;     // ❤  al romperlos ganas una vida
   const LADRILLOS_DE_GRANDE_POR_PAIS = 2;   // ◀▶ al romperlos la barrita se vuelve más grande
-  const LADRILLOS_MALOS_POR_PAIS = 2;       // ☠  al romperlos la barrita se encoge y el balón se acelera
+  const LADRILLOS_MALOS_POR_PAIS = 2;       // ☠  al romperlos la barrita se encoge y el balón se acelera...
+  const PROBABILIDAD_DE_MALOS = 0.5;        // ...pero solo aparecen algunas veces (0.5 = la mitad de los países)
   const CUANTO_CRECE_LA_BARRITA = 40;       // píxeles que crece cada vez
   const CUANTO_ENCOGE_LA_BARRITA = 30;      // píxeles que encoge con un ladrillo malo
   const ANCHO_MAXIMO_BARRITA = 240;         // para que no ocupe toda la pantalla
@@ -168,11 +168,11 @@
     }
 
     // Elegimos al azar unos pocos ladrillos especiales de cada tipo
-    repartirPoder('malo', LADRILLOS_MALOS_POR_PAIS);
+    repartirPoder('vida', LADRILLOS_DE_VIDA_POR_PAIS);
     repartirPoder('grande', LADRILLOS_DE_GRANDE_POR_PAIS);
-    // El corazón de vida es raro: solo aparece algunas veces
-    if (Math.random() < PROBABILIDAD_DE_VIDA) {
-      repartirPoder('vida', LADRILLOS_DE_VIDA_POR_PAIS);
+    // Los ladrillos malos solo aparecen algunas veces
+    if (Math.random() < PROBABILIDAD_DE_MALOS) {
+      repartirPoder('malo', LADRILLOS_MALOS_POR_PAIS);
     }
   }
 
