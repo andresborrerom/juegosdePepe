@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0b1a3a">
+  <link rel="manifest" href="../manifest.json">
+  <link rel="apple-touch-icon" href="../iconos/apple-touch-icon.png">
+  <title>Cuida al Bebé · Juegos Locos de Pepe</title>
+  <style>
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      background: #0b1a3a;
+      overflow: hidden;
+      touch-action: none;
+      -webkit-user-select: none; user-select: none;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #juego { display: block; margin: 0 auto; background: #f3e2c7; touch-action: none; }
+    #volver {
+      position: fixed; top: calc(env(safe-area-inset-top) + 8px); left: 10px; z-index: 2;
+      color: #fff; text-decoration: none; background: rgba(0,0,0,0.45);
+      padding: 6px 12px; border-radius: 999px; font-size: 14px; font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <a id="volver" href="../index.html">◀ Juegos</a>
+  <canvas id="juego"></canvas>
+
+  <script>
+  // =====================================================================
+  //  CUIDA AL BEBÉ - versión 1
+  //  Idea de Pepe. Hecho por Pepe, Andrés y Claude.
+  //
+  //  El bebé gatea por la casa hacia cosas peligrosas. Tú eres el niñero:
+  //  corre hasta el bebé y tócalo para llevarlo de vuelta a la alfombra.
+  //  Si el bebé llega a un peligro, se pone a llorar y pierdes un corazón.
+  //  Cada rescate el bebé gatea un poquito más rápido.
+  // =====================================================================
+
+  const canvas = document.getElementById('juego');
+  const ctx = canvas.getContext('2d');
+  const ANCHO = 600;
+  const ALTO = 800;
+  let escala = 1;
+
+  function ajustarTamano() {
+    escala = Math.min(window.innerWidth / ANCHO, window.innerHeight / ALTO);
+    canvas.width = ANCHO * escala * devicePixelRatio;
+    canvas.height = ALTO * escala * devicePixelRatio;
+    canvas.style.width = (ANCHO * escala) + 'px';
+    canvas.style.height = (ALTO * escala) + 'px';
+    canvas.style.marginTop = ((window.innerHeight - ALTO * escala) / 2) + 'px';
+    ctx.setTransform(escala * devicePixelRatio, 0, 0, escala * devicePixelRatio, 0, 0);
+  }
+  window.addEventListener('resize', ajustarTamano);
+  ajustarTamano();
+
+  // --- Configuración del juego (¡aquí se puede jugar con los números!) -----
+  const VIDAS_INICIALES = 3;
+  const VELOCIDAD_INICIAL_BEBE = 1.3;     // qué tan rápido gatea al empezar
+  const VELOCIDAD_EXTRA_POR_RESCATE = 0.12; // cuánto más rápido va tras cada rescate
+  const VELOCIDAD_MAXIMA_BEBE = 4.5;
+  const VELOCIDAD_NINERO = 5.5;           // qué tan rápido corre el niñero
+  const RADIO_RESCATE = 42;               // qué tan cerca hay que estar para agarrar al bebé
+  const PAUSA_EN_ALFOMBRA = 70;           // cuadros que el bebé descansa tras un rescate (60 = 1 segundo)
+  const PAUSA_LLORANDO = 110;             // cuadros que llora cuando llega a un peligro
+  const PROBABILIDAD_BIBERON = 0.004;     // probabilidad por cuadro de que aparezca un biberón (da una vida)
+
+  // Los peligros de la casa, pegados a las paredes
+  const PELIGROS = [
+    { nombre: 'la ventana',  icono: '🪟', x: ANCHO / 2, y: 150 },
+    { nombre: 'el enchufe',  icono: '🔌', x: 50,  y: 450 },
+    { nombre: 'la estufa',   icono: '🔥', x: ANCHO - 50, y: 450 },
+    { nombre: 'la escalera', icono: '🪜', x: ANCHO / 2, y: ALTO - 50 }
+  ];
+
+  // La alfombra, donde el bebé está a salvo
+  const ALFOMBRA = { x: ANCHO / 2, y: ALTO / 2, ancho: 220, alto: 160 };
+
+  // --- Personajes -----------------------------------------------------------
+  const bebe = {
+    x: ALFOMBRA.x, y: ALFOMBRA.y,
+    velocidad: VELOCIDAD_INICIAL_BEBE,
+    objetivo: null,         // el peligro hacia el que gatea
+    estado: 'descansando',  // 'descansando', 'gateando', 'llorando'
+    pausa: PAUSA_EN_ALFOMBRA,
+    cara: '👶'
+  };
+
+  const ninero = {
+    x: ALFOMBRA.x, y: ALFOMBRA.y + 180,
+    objetivoX: ALFOMBRA.x, objetivoY: ALFOMBRA.y + 180,  // hacia dónde corre (el dedo o el ratón)
+    cara: '🧒'
+  };
+
+  let biberon = null;   // { x, y } cuando hay uno en el piso
+
+  // --- Estado general -------------------------------------------------------
+  let vidas = VIDAS_INICIALES;
+  let rescates = 0;
+  let estado = 'inicio';  // 'inicio', 'jugando', 'perdiste'
+  let avisos = [];
+  let cuadros = 0;
+
+  function mostrarAviso(texto, x, y, color) {
+    x = Math.max(130, Math.min(ANCHO - 130, x));
+    avisos.push({ texto, x, y, color, tiempo: 70 });
+  }
+
+  function reiniciarJuego() {
+    vidas = VIDAS_INICIALES;
+    rescates = 0;
+    bebe.velocidad = VELOCIDAD_INICIAL_BEBE;
+    llevarBebeALaAlfombra();
+    ninero.x = ninero.objetivoX = ALFOMBRA.x;
+    ninero.y = ninero.objetivoY = ALFOMBRA.y + 180;
+    biberon = null;
+    avisos = [];
+    estado = 'jugando';
+  }
+
+  function llevarBebeALaAlfombra() {
+    bebe.x = ALFOMBRA.x + (Math.random() - 0.5) * 80;
+    bebe.y = ALFOMBRA.y + (Math.random() - 0.5) * 60;
+    bebe.estado = 'descansando';
+    bebe.pausa = PAUSA_EN_ALFOMBRA;
+    bebe.objetivo = null;
+  }
+
+  function elegirPeligro() {
+    bebe.objetivo = PELIGROS[Math.floor(Math.random() * PELIGROS.length)];
+    bebe.estado = 'gateando';
+  }
+
+  // --- Controles ---------------------------------------------------------------
+  function apuntarA(xPantalla, yPantalla) {
+    const rect = canvas.getBoundingClientRect();
+    ninero.objetivoX = (xPantalla - rect.left) / escala;
+    ninero.objetivoY = (yPantalla - rect.top) / escala;
+  }
+
+  canvas.addEventListener('mousemove', (e) => apuntarA(e.clientX, e.clientY));
+  canvas.addEventListener('mousedown', (e) => { apuntarA(e.clientX, e.clientY); accionPrincipal(); });
+  canvas.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    apuntarA(e.touches[0].clientX, e.touches[0].clientY);
+    accionPrincipal();
+  }, { passive: false });
+  canvas.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    apuntarA(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: false });
+
+  const teclas = {};
+  window.addEventListener('keydown', (e) => {
+    teclas[e.key] = true;
+    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); accionPrincipal(); }
+  });
+  window.addEventListener('keyup', (e) => { teclas[e.key] = false; });
+
+  function accionPrincipal() {
+    if (estado !== 'jugando') reiniciarJuego();
+  }
+
+  // --- ACTUALIZAR -------------------------------------------------------------
+  function actualizar() {
+    cuadros++;
+    for (const a of avisos) { a.y -= 1; a.tiempo--; }
+    avisos = avisos.filter(a => a.tiempo > 0);
+    if (estado !== 'jugando') return;
+
+    // El niñero corre hacia donde apunta el dedo o el ratón...
+    const dx = ninero.objetivoX - ninero.x;
+    const dy = ninero.objetivoY - ninero.y;
+    const distancia = Math.hypot(dx, dy);
+    if (distancia > 2) {
+      const paso = Math.min(VELOCIDAD_NINERO, distancia);
+      ninero.x += dx / distancia * paso;
+      ninero.y += dy / distancia * paso;
+    }
+    // ...o con las flechas del teclado
+    if (teclas['ArrowLeft'] || teclas['a']) { ninero.x -= VELOCIDAD_NINERO; ninero.objetivoX = ninero.x; }
+    if (teclas['ArrowRight'] || teclas['d']) { ninero.x += VELOCIDAD_NINERO; ninero.objetivoX = ninero.x; }
+    if (teclas['ArrowUp'] || teclas['w']) { ninero.y -= VELOCIDAD_NINERO; ninero.objetivoY = ninero.y; }
+    if (teclas['ArrowDown'] || teclas['s']) { ninero.y += VELOCIDAD_NINERO; ninero.objetivoY = ninero.y; }
+    ninero.x = Math.max(30, Math.min(ANCHO - 30, ninero.x));
+    ninero.y = Math.max(110, Math.min(ALTO - 30, ninero.y));
+
+    // El bebé
+    if (bebe.estado === 'descansando') {
+      bebe.pausa--;
+      if (bebe.pausa <= 0) elegirPeligro();
+    } else if (bebe.estado === 'gateando') {
+      const bx = bebe.objetivo.x - bebe.x;
+      const by = bebe.objetivo.y - bebe.y;
+      const d = Math.hypot(bx, by);
+      bebe.x += bx / d * bebe.velocidad;
+      bebe.y += by / d * bebe.velocidad;
+      // ¿Llegó al peligro? ¡Llora!
+      if (d < 30) {
+        bebe.estado = 'llorando';
+        bebe.pausa = PAUSA_LLORANDO;
+        vidas--;
+        mostrarAviso('¡BUAAA! Llegó a ' + bebe.objetivo.nombre, bebe.x, bebe.y - 40, '#d6336c');
+        if (vidas <= 0) estado = 'perdiste';
+      }
+    } else if (bebe.estado === 'llorando') {
+      bebe.pausa--;
+      if (bebe.pausa <= 0) llevarBebeALaAlfombra();
+    }
+
+    // ¿El niñero alcanzó al bebé mientras gateaba? ¡Rescate!
+    if (bebe.estado === 'gateando' && Math.hypot(ninero.x - bebe.x, ninero.y - bebe.y) < RADIO_RESCATE) {
+      rescates++;
+      bebe.velocidad = Math.min(bebe.velocidad + VELOCIDAD_EXTRA_POR_RESCATE, VELOCIDAD_MAXIMA_BEBE);
+      mostrarAviso('¡Salvado! +1', bebe.x, bebe.y - 40, '#2b8a3e');
+      llevarBebeALaAlfombra();
+    }
+
+    // Biberones: aparecen de vez en cuando y dan una vida
+    if (!biberon && Math.random() < PROBABILIDAD_BIBERON) {
+      biberon = { x: 60 + Math.random() * (ANCHO - 120), y: 220 + Math.random() * (ALTO - 320), tiempo: 420 };
+    }
+    if (biberon) {
+      biberon.tiempo--;
+      if (Math.hypot(ninero.x - biberon.x, ninero.y - biberon.y) < 36) {
+        vidas++;
+        mostrarAviso('+1 VIDA 🍼', biberon.x, biberon.y - 30, '#e8590c');
+        biberon = null;
+      } else if (biberon.tiempo <= 0) {
+        biberon = null;
+      }
+    }
+  }
+
+  // --- DIBUJAR ------------------------------------------------------------------
+  function dibujar() {
+    // Piso de madera
+    ctx.fillStyle = '#f3e2c7';
+    ctx.fillRect(0, 0, ANCHO, ALTO);
+    ctx.strokeStyle = 'rgba(0,0,0,0.06)';
+    ctx.lineWidth = 2;
+    for (let y = 100; y < ALTO; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(ANCHO, y); ctx.stroke(); }
+
+    // Barra de arriba con el marcador
+    ctx.fillStyle = '#0b1a3a';
+    ctx.fillRect(0, 0, ANCHO, 100);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 22px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('Rescates: ' + rescates, 20, 85);
+    ctx.textAlign = 'right';
+    ctx.fillText(vidas <= 5 ? '❤'.repeat(Math.max(vidas, 0)) : '❤ x' + vidas, ANCHO - 20, 85);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffcc00';
+    ctx.fillText('Cuida al Bebé', ANCHO / 2, 85);
+
+    // Alfombra
+    ctx.fillStyle = '#74c0fc';
+    dibujarRectanguloRedondo(ALFOMBRA.x - ALFOMBRA.ancho / 2, ALFOMBRA.y - ALFOMBRA.alto / 2, ALFOMBRA.ancho, ALFOMBRA.alto, 24);
+    ctx.fillStyle = '#a5d8ff';
+    dibujarRectanguloRedondo(ALFOMBRA.x - ALFOMBRA.ancho / 2 + 20, ALFOMBRA.y - ALFOMBRA.alto / 2 + 20, ALFOMBRA.ancho - 40, ALFOMBRA.alto - 40, 16);
+
+    // Peligros
+    ctx.font = '44px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const p of PELIGROS) {
+      // Un círculo rojo de advertencia que late cuando el bebé va hacia él
+      if (bebe.objetivo === p && bebe.estado === 'gateando') {
+        const latido = 1 + Math.sin(cuadros / 6) * 0.15;
+        ctx.fillStyle = 'rgba(230, 60, 60, 0.25)';
+        ctx.beginPath(); ctx.arc(p.x, p.y, 44 * latido, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillText(p.icono, p.x, p.y);
+    }
+
+    // Biberón
+    if (biberon) {
+      ctx.font = '36px system-ui, sans-serif';
+      ctx.globalAlpha = biberon.tiempo < 90 ? (Math.floor(biberon.tiempo / 8) % 2 ? 0.3 : 1) : 1; // parpadea antes de irse
+      ctx.fillText('🍼', biberon.x, biberon.y);
+      ctx.globalAlpha = 1;
+    }
+
+    // Bebé (con sombra y, si llora, lágrimas)
+    ctx.fillStyle = 'rgba(0,0,0,0.15)';
+    ctx.beginPath(); ctx.ellipse(bebe.x, bebe.y + 22, 22, 8, 0, 0, Math.PI * 2); ctx.fill();
+    const meneo = bebe.estado === 'gateando' ? Math.sin(cuadros / 4) * 3 : 0; // se mueve al gatear
+    ctx.font = '48px system-ui, sans-serif';
+    ctx.fillText(bebe.estado === 'llorando' ? '😭' : bebe.cara, bebe.x, bebe.y + meneo);
+
+    // Niñero
+    ctx.fillStyle = 'rgba(0,0,0,0.15)';
+    ctx.beginPath(); ctx.ellipse(ninero.x, ninero.y + 26, 24, 8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.font = '56px system-ui, sans-serif';
+    ctx.fillText(ninero.cara, ninero.x, ninero.y);
+    ctx.textBaseline = 'alphabetic';
+
+    // Avisos flotantes
+    for (const a of avisos) {
+      ctx.globalAlpha = Math.min(1, a.tiempo / 20);
+      ctx.fillStyle = a.color;
+      ctx.font = 'bold 24px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(a.texto, a.x, a.y);
+      ctx.globalAlpha = 1;
+    }
+
+    // Pantallas de inicio y de fin
+    if (estado === 'inicio' || estado === 'perdiste') {
+      ctx.fillStyle = 'rgba(11, 26, 58, 0.78)';
+      ctx.fillRect(0, 0, ANCHO, ALTO);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffcc00';
+      ctx.font = 'bold 48px system-ui, sans-serif';
+      ctx.fillText(estado === 'inicio' ? '👶 Cuida al Bebé' : '¡Llegó mamá!', ANCHO / 2, ALTO / 2 - 90);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '24px system-ui, sans-serif';
+      if (estado === 'inicio') {
+        ctx.fillText('El bebé gatea hacia los peligros de la casa.', ANCHO / 2, ALTO / 2 - 30);
+        ctx.fillText('Corre y tócalo para llevarlo a la alfombra.', ANCHO / 2, ALTO / 2 + 5);
+        ctx.fillText('Si llega a un peligro, llora y pierdes un ❤.', ANCHO / 2, ALTO / 2 + 40);
+        ctx.fillText('Los 🍼 dan una vida extra.', ANCHO / 2, ALTO / 2 + 75);
+      } else {
+        ctx.fillText('El bebé lloró demasiado...', ANCHO / 2, ALTO / 2 - 30);
+        ctx.font = 'bold 30px system-ui, sans-serif';
+        ctx.fillText('Rescates: ' + rescates, ANCHO / 2, ALTO / 2 + 20);
+      }
+      ctx.fillStyle = '#c9d4ff';
+      ctx.font = '22px system-ui, sans-serif';
+      ctx.fillText(estado === 'inicio' ? 'Toca o haz clic para empezar' : 'Toca o haz clic para jugar otra vez', ANCHO / 2, ALTO / 2 + 130);
+    }
+  }
+
+  function dibujarRectanguloRedondo(x, y, ancho, alto, radio) {
+    ctx.beginPath();
+    ctx.moveTo(x + radio, y);
+    ctx.lineTo(x + ancho - radio, y);
+    ctx.quadraticCurveTo(x + ancho, y, x + ancho, y + radio);
+    ctx.lineTo(x + ancho, y + alto - radio);
+    ctx.quadraticCurveTo(x + ancho, y + alto, x + ancho - radio, y + alto);
+    ctx.lineTo(x + radio, y + alto);
+    ctx.quadraticCurveTo(x, y + alto, x, y + alto - radio);
+    ctx.lineTo(x, y + radio);
+    ctx.quadraticCurveTo(x, y, x + radio, y);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // --- EL BUCLE DEL JUEGO -------------------------------------------------
+  function bucle() {
+    actualizar();
+    dibujar();
+    requestAnimationFrame(bucle);
+  }
+  bucle();
+  </script>
+</body>
+</html>

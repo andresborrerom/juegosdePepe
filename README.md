@@ -16,6 +16,7 @@ Cómo está organizado:
 |-------------------|--------|
 | `index.html` | El menú de la app "Juegos Locos de Pepe", con una tarjeta por juego |
 | `rompe-ladrillos/` | Juego 1: el balón rebota en la barrita y rompe ladrillos |
+| `cuida-al-bebe/` | Juego 2: el bebé gatea hacia los peligros y hay que rescatarlo |
 | `iconos/` | El icono de la app (balón sobre franjas blaugrana) |
 | `manifest.json` y `sw.js` | Lo que hace que la web se comporte como app y funcione sin internet |
 | `.github/workflows/pages.yml` | Publica la app automáticamente cada vez que subimos cambios |
@@ -66,3 +67,21 @@ Controles:
 Para cambiar el juego, abre `rompe-ladrillos/index.html` y busca la sección
 **"Configuración del juego"**: ahí están los países, los colores, la velocidad,
 las vidas y el número de filas.
+
+## Cuida al Bebé (idea de Pepe)
+
+- Eres el niñero. El bebé gatea desde la alfombra hacia uno de los cuatro
+  peligros de la casa: la ventana, el enchufe, la estufa o la escalera.
+- Corre hasta el bebé y tócalo para llevarlo de vuelta a la alfombra. Cada
+  rescate vale 1 punto y el bebé gatea un poquito más rápido la próxima vez.
+- Si el bebé llega a un peligro, se pone a llorar y pierdes un corazón. Con
+  3 corazones perdidos, llega mamá y termina el juego.
+- De vez en cuando aparece un biberón: si lo recoges, ganas una vida.
+
+Controles:
+- **PC:** el niñero corre hacia el ratón, o se mueve con las flechas.
+- **iPhone / iPad:** el niñero corre hacia donde pones el dedo.
+
+Los números para cambiar (velocidad del bebé, cuánto acelera, vidas, qué tan
+seguido salen biberones) están en la sección **"Configuración del juego"** de
+`cuida-al-bebe/index.html`.
