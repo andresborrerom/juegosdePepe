@@ -111,11 +111,16 @@
   const VELOCIDAD_INICIAL_BOLA = 6;    // qué tan rápido va la bola al empezar
   const VELOCIDAD_MAXIMA_BOLA = 12;
   const VIDAS_INICIALES = 3;
-  const LADRILLOS_DE_VIDA_POR_PAIS = 2;   // ladrillos con corazón: al romperlos ganas una vida (idea de Pepe)
+  // Ladrillos especiales (ideas de Pepe). Cuántos hay de cada tipo en cada país:
+  const LADRILLOS_DE_VIDA_POR_PAIS = 2;     // ❤  al romperlos ganas una vida
+  const LADRILLOS_DE_GRANDE_POR_PAIS = 2;   // ↔  al romperlos la barrita se vuelve más grande
+  const CUANTO_CRECE_LA_BARRITA = 40;       // píxeles que crece cada vez
+  const ANCHO_MAXIMO_BARRITA = 240;         // para que no ocupe toda la pantalla
 
   // --- La barrita (paleta) ----------------------------------------------
+  const ANCHO_NORMAL_BARRITA = 110;
   const barrita = {
-    ancho: 110,
+    ancho: ANCHO_NORMAL_BARRITA,
     alto: 16,
     x: ANCHO / 2 - 55,          // posición horizontal (esquina izquierda)
     y: ALTO - 60,               // siempre abajo
@@ -153,17 +158,22 @@
           alto: ALTO_LADRILLO,
           color: pais.colores[fila % pais.colores.length],
           vivo: true,         // cuando la bola lo golpea, pasa a false y desaparece
-          daVida: false       // los ladrillos especiales con corazón tienen esto en true
+          poder: null         // null = normal, 'vida' = corazón, 'grande' = agranda la barrita
         });
       }
     }
 
-    // Elegimos al azar unos pocos ladrillos que regalan una vida
+    // Elegimos al azar unos pocos ladrillos especiales de cada tipo
+    repartirPoder('vida', LADRILLOS_DE_VIDA_POR_PAIS);
+    repartirPoder('grande', LADRILLOS_DE_GRANDE_POR_PAIS);
+  }
+
+  function repartirPoder(poder, cantidad) {
     let elegidos = 0;
-    while (elegidos < LADRILLOS_DE_VIDA_POR_PAIS) {
+    while (elegidos < cantidad) {
       const candidato = ladrillos[Math.floor(Math.random() * ladrillos.length)];
-      if (!candidato.daVida) {
-        candidato.daVida = true;
+      if (!candidato.poder) {
+        candidato.poder = poder;
         elegidos++;
       }
     }
@@ -180,6 +190,22 @@
   let puntos = 0;
   let nivel = 0;            // índice del país en el que estamos (0 = Italia)
   let estado = 'jugando';   // puede ser: 'jugando', 'nivel-superado', 'perdiste', 'ganaste'
+
+  // La barrita crece (sin pasarse del máximo) y se mantiene centrada
+  function agrandarBarrita() {
+    const centro = barrita.x + barrita.ancho / 2;
+    barrita.ancho = Math.min(barrita.ancho + CUANTO_CRECE_LA_BARRITA, ANCHO_MAXIMO_BARRITA);
+    barrita.x = centro - barrita.ancho / 2;
+    limitarBarrita();
+  }
+
+  // Al perder una vida, la barrita vuelve a su tamaño normal
+  function barritaNormal() {
+    const centro = barrita.x + barrita.ancho / 2;
+    barrita.ancho = ANCHO_NORMAL_BARRITA;
+    barrita.x = centro - barrita.ancho / 2;
+    limitarBarrita();
+  }
 
   function pegarBolaALaBarrita() {
     bola.pegada = true;
@@ -204,6 +230,7 @@
     puntos = 0;
     nivel = 0;
     estado = 'jugando';
+    barritaNormal();
     crearLadrillos();
     pegarBolaALaBarrita();
   }
@@ -317,6 +344,7 @@
     // ¿Se cayó por abajo? Perdemos una vida.
     if (bola.y - bola.radio > ALTO) {
       vidas--;
+      barritaNormal();
       if (vidas <= 0) {
         estado = 'perdiste';
       } else {
@@ -342,9 +370,15 @@
       if (chocaConLadrillo(ladrillo)) {
         ladrillo.vivo = false;
         puntos += 10;
-        if (ladrillo.daVida) {
+        const cx = ladrillo.x + ladrillo.ancho / 2;
+        const cy = ladrillo.y + ladrillo.alto;
+        if (ladrillo.poder === 'vida') {
           vidas++;
-          mostrarAviso('+1 VIDA ❤', ladrillo.x + ladrillo.ancho / 2, ladrillo.y + ladrillo.alto, '#ff6b9d');
+          mostrarAviso('+1 VIDA ❤', cx, cy, '#ff6b9d');
+        }
+        if (ladrillo.poder === 'grande') {
+          agrandarBarrita();
+          mostrarAviso('¡BARRITA GRANDE!', cx, cy, '#7fd1ff');
         }
         break; // solo rompemos un ladrillo por instante
       }
@@ -419,10 +453,11 @@
       if (!l.vivo) continue;
       ctx.fillStyle = l.color;
       dibujarRectanguloRedondo(l.x, l.y, l.ancho, l.alto, 6);
-      if (l.daVida) {
-        // Borde dorado que late y un corazón en el centro
+      if (l.poder) {
+        // Borde que late y un símbolo en el centro según el poder
         const latido = 1 + Math.sin(Date.now() / 150) * 0.15;
-        ctx.strokeStyle = '#ffcc00';
+        const esVida = l.poder === 'vida';
+        ctx.strokeStyle = esVida ? '#ffcc00' : '#7fd1ff';
         ctx.lineWidth = 3;
         ctx.beginPath();
         caminoRectanguloRedondo(l.x, l.y, l.ancho, l.alto, 6);
@@ -430,8 +465,13 @@
         ctx.font = 'bold ' + Math.round(18 * latido) + 'px system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#ff2d6f';
-        ctx.fillText('❤', l.x + l.ancho / 2, l.y + l.alto / 2 + 1);
+        if (esVida) {
+          ctx.fillStyle = '#ff2d6f';
+          ctx.fillText('❤', l.x + l.ancho / 2, l.y + l.alto / 2 + 1);
+        } else {
+          ctx.fillStyle = '#0b1a3a';
+          ctx.fillText('◀▶', l.x + l.ancho / 2, l.y + l.alto / 2 + 1);
+        }
         ctx.textBaseline = 'alphabetic';
       }
     }
