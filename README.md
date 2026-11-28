@@ -1,46 +1,61 @@
-# Juegos de Pepe
+# Juegos Locos de Pepe
 
-Aquí vamos a guardar los juegos que hacemos Pepe, Andrés y Claude.
+La app con los juegos que hacemos Pepe (9 años, diseñador jefe), Andrés y Claude.
+
+**Jugar en internet:** https://andresborrerom.github.io/juegosdePepe/
 
 ## ¿Cómo hacemos los juegos?
 
-Los hacemos con **HTML + JavaScript**. Es el mismo lenguaje con el que están
-hechas las páginas web, y tiene una gran ventaja: **el mismo juego funciona en
-PC, iPad y celular sin cambiar nada**. Luego, cuando un juego nos guste, lo
-convertimos en app con un icono en la pantalla de inicio.
+Los hacemos con **HTML + JavaScript**, el mismo lenguaje de las páginas web.
+Su gran ventaja: **el mismo juego funciona en PC, iPad y iPhone sin cambiar
+nada**. La app se instala en la pantalla de inicio como cualquier otra.
 
-Cada juego vive en su propia carpeta:
+Cómo está organizado:
 
-| Carpeta | Juego |
-|---------|-------|
-| `rompe-ladrillos/` | Una barrita, una bola y capas de ladrillos que hay que romper |
+| Archivo o carpeta | Qué es |
+|-------------------|--------|
+| `index.html` | El menú de la app "Juegos Locos de Pepe", con una tarjeta por juego |
+| `rompe-ladrillos/` | Juego 1: el balón rebota en la barrita y rompe ladrillos |
+| `iconos/` | El icono de la app (balón sobre franjas blaugrana) |
+| `manifest.json` y `sw.js` | Lo que hace que la web se comporte como app y funcione sin internet |
+| `.github/workflows/pages.yml` | Publica la app automáticamente cada vez que subimos cambios |
 
-## ¿Cómo jugar?
+Para agregar un juego nuevo: se crea una carpeta con su `index.html` y se
+añade una tarjeta en el `index.html` del menú.
 
-### En la PC
-Abre el archivo `index.html` del juego con doble clic (se abre en el navegador).
-- Mueve la barrita con el **ratón** o con las **flechas** del teclado.
-- Lanza la bola con un **clic** o con la **barra espaciadora**.
+## Instalar la app en el iPhone o el iPad
 
-### En el iPad o el celular
-Para que el juego llegue al iPad hay que "publicarlo" en internet (gratis, con
-GitHub Pages). Una vez publicado:
-1. Abre la dirección del juego en Safari (iPad / iPhone) o Chrome (Android).
-2. Toca el botón de **Compartir** y luego **"Añadir a pantalla de inicio"**.
-3. Aparece con su icono, como una app más, y se juega a pantalla completa.
-- Mueve la barrita **arrastrando el dedo**. Toca la pantalla para lanzar la bola.
+1. Abre https://andresborrerom.github.io/juegosdePepe/ en **Safari**.
+2. Toca el botón **Compartir** (el cuadrado con la flecha hacia arriba).
+3. Toca **"Añadir a pantalla de inicio"** y luego **Añadir**.
+4. Aparece el icono "Juegos Locos" junto a las demás apps. Se abre a pantalla
+   completa y funciona aunque no haya internet.
 
-## Rompe Ladrillos - versión 1
+Cuando subimos una versión nueva, basta con abrir la app con internet y la
+próxima vez ya tiene los cambios.
 
-Lo que ya hace:
-- 3 capas de ladrillos de colores (8 por fila).
-- La bola rebota en la barrita según **dónde la golpea** (centro = sube recto,
-  orilla = sale inclinada), según **hacia dónde se mueve la barrita** (la
+## Jugar en la PC
+
+Abre la misma dirección en el navegador, o haz doble clic en el archivo
+`index.html` del repositorio.
+
+## Rompe Ladrillos (edición Pepe)
+
+- El balón es de fútbol y la barrita lleva la camiseta del Barça.
+- Cada nivel es un país que Pepe ha visitado, con los ladrillos en los colores
+  de su bandera: Italia, Grecia, Alemania, Francia, Bélgica, España, China y
+  Suiza. Cada país va un poquito más rápido.
+- 3 capas de 8 ladrillos por país. Cada ladrillo vale 10 puntos y terminar un
+  país da 50 de bono.
+- El balón rebota en la barrita según **dónde la golpea** (centro = sube recto,
+  orilla = sale inclinado), según **hacia dónde se mueve la barrita** (lo
   empuja) y **cada rebote va un poquito más rápido**.
-- Al subir rompe ladrillos y desaparecen. Cada ladrillo vale 10 puntos.
-- Si la bola se cae por abajo, pierdes una vida. Hay 3 vidas.
-- Si rompes todos los ladrillos, ganas.
+- Si el balón se cae, pierdes una vida. Hay 3 vidas.
+
+Controles:
+- **PC:** ratón o flechas para mover, clic o espacio para lanzar.
+- **iPhone / iPad:** arrastra el dedo para mover, toca para lanzar.
 
 Para cambiar el juego, abre `rompe-ladrillos/index.html` y busca la sección
-**"Configuración del juego"**: ahí están los números para cambiar el número de
-filas, los colores, la velocidad de la bola, las vidas, etc.
+**"Configuración del juego"**: ahí están los países, los colores, la velocidad,
+las vidas y el número de filas.

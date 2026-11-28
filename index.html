@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Juegos Locos">
+  <meta name="theme-color" content="#0b1a3a">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
+  <link rel="icon" href="iconos/icono-192.png">
+  <title>Juegos Locos de Pepe</title>
+  <style>
+    :root {
+      --azul: #004d98;      /* azul del Barça */
+      --grana: #a50044;     /* grana del Barça */
+      --amarillo: #ffcc00;
+      --fondo: #0b1a3a;
+      --texto: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: var(--fondo);
+      color: var(--texto);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      /* Franjas blaugrana muy suaves de fondo */
+      background-image: repeating-linear-gradient(
+        90deg,
+        rgba(0, 77, 152, 0.35) 0 60px,
+        rgba(165, 0, 68, 0.35) 60px 120px
+      );
+      min-height: 100vh;
+      padding: calc(env(safe-area-inset-top) + 24px) 16px calc(env(safe-area-inset-bottom) + 24px);
+    }
+    header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 8vw, 3.4rem);
+      line-height: 1.05;
+      letter-spacing: -0.5px;
+      text-shadow: 0 4px 0 rgba(0,0,0,0.35);
+    }
+    h1 span { color: var(--amarillo); }
+    header p {
+      margin: 10px 0 0;
+      opacity: 0.85;
+      font-size: 1.05rem;
+    }
+    .juegos {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 18px;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    .juego {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      background: #16254d;
+      border-radius: 22px;
+      padding: 18px;
+      border: 3px solid transparent;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+      transition: transform .12s ease, border-color .12s ease;
+    }
+    .juego:active { transform: scale(0.97); }
+    .juego:hover { border-color: var(--amarillo); }
+    .juego img {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 16px;
+      display: block;
+      background: #1a1f3a;
+    }
+    .juego h2 { margin: 14px 0 4px; font-size: 1.4rem; }
+    .juego p { margin: 0; opacity: 0.8; font-size: 0.95rem; }
+    .jugar {
+      display: inline-block;
+      margin-top: 12px;
+      background: var(--amarillo);
+      color: #1a1a1a;
+      font-weight: 800;
+      padding: 10px 18px;
+      border-radius: 999px;
+    }
+    .proximamente {
+      opacity: 0.55;
+      border-style: dashed;
+      border-color: rgba(255,255,255,0.25);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 220px;
+    }
+    .proximamente .signo { font-size: 3rem; }
+    footer {
+      text-align: center;
+      margin-top: 36px;
+      opacity: 0.6;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Juegos <span>Locos</span><br>de Pepe</h1>
+    <p>Hechos por Pepe, Andrés y Claude</p>
+  </header>
+
+  <main class="juegos">
+    <!-- Cada juego nuevo es una tarjeta como esta -->
+    <a class="juego" href="rompe-ladrillos/index.html">
+      <img src="rompe-ladrillos/icono.svg" alt="Rompe Ladrillos">
+      <h2>⚽ Rompe Ladrillos</h2>
+      <p>Rebota el balón, rompe los ladrillos y viaja por 8 países.</p>
+      <span class="jugar">JUGAR</span>
+    </a>
+
+    <div class="juego proximamente">
+      <div class="signo">+</div>
+      <h2>Próximo juego</h2>
+      <p>¿Qué se le ocurre a Pepe?</p>
+    </div>
+  </main>
+
+  <footer>Versión 1 · Visca el Barça</footer>
+
+  <script>
+    // El "service worker" guarda los juegos en el dispositivo para que funcionen sin internet
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>

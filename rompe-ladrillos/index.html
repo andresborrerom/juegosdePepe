@@ -6,16 +6,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="theme-color" content="#101428">
-  <link rel="manifest" href="manifest.json">
-  <title>Rompe Ladrillos</title>
+  <meta name="theme-color" content="#0b1a3a">
+  <link rel="manifest" href="../manifest.json">
+  <link rel="apple-touch-icon" href="../iconos/apple-touch-icon.png">
+  <title>Rompe Ladrillos · Juegos Locos de Pepe</title>
   <style>
     /* La página entera es oscura y sin márgenes */
     html, body {
       margin: 0;
       padding: 0;
       height: 100%;
-      background: #101428;
+      background: #0b1a3a;
       overflow: hidden;
       touch-action: none;       /* evita que el dedo haga scroll en el celular */
       -webkit-user-select: none;
@@ -29,14 +30,29 @@
       background: #1a1f3a;
       touch-action: none;
     }
+    /* Botón para volver al menú de juegos */
+    #volver {
+      position: fixed;
+      top: calc(env(safe-area-inset-top) + 8px);
+      left: 10px;
+      z-index: 2;
+      color: #fff;
+      text-decoration: none;
+      background: rgba(0,0,0,0.45);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+    }
   </style>
 </head>
 <body>
+  <a id="volver" href="../index.html">◀ Juegos</a>
   <canvas id="juego"></canvas>
 
   <script>
   // =====================================================================
-  //  ROMPE LADRILLOS - versión 1
+  //  ROMPE LADRILLOS - versión 2 (edición Pepe: Barça + países)
   //  Hecho por Pepe, Andrés y Claude.
   //
   //  Cómo funciona un juego:
@@ -77,8 +93,20 @@
   const ALTO_LADRILLO = 28;
   const ESPACIO_ENTRE_LADRILLOS = 6;
   const MARGEN_LATERAL = 20;
-  const MARGEN_SUPERIOR = 80;
-  const COLORES_FILAS = ['#ff5e5e', '#ffb84d', '#5ee07a']; // rojo, naranja, verde
+  const MARGEN_SUPERIOR = 120;
+
+  // Cada nivel es un país que Pepe ha visitado. Los ladrillos tienen los colores de su bandera.
+  // Como el juego tiene 3 filas, cada bandera da 3 colores (de arriba a abajo).
+  const PAISES = [
+    { nombre: 'Italia',   bandera: '🇮🇹', colores: ['#009246', '#f4f5f0', '#ce2b37'] },
+    { nombre: 'Grecia',   bandera: '🇬🇷', colores: ['#0d5eaf', '#ffffff', '#0d5eaf'] },
+    { nombre: 'Alemania', bandera: '🇩🇪', colores: ['#3a3a3a', '#dd0000', '#ffce00'] },
+    { nombre: 'Francia',  bandera: '🇫🇷', colores: ['#0055a4', '#ffffff', '#ef4135'] },
+    { nombre: 'Bélgica',  bandera: '🇧🇪', colores: ['#3a3a3a', '#fae042', '#ed2939'] },
+    { nombre: 'España',   bandera: '🇪🇸', colores: ['#aa151b', '#f1bf00', '#aa151b'] },
+    { nombre: 'China',    bandera: '🇨🇳', colores: ['#de2910', '#ffde00', '#de2910'] },
+    { nombre: 'Suiza',    bandera: '🇨🇭', colores: ['#ff0000', '#ffffff', '#ff0000'] }
+  ];
 
   const VELOCIDAD_INICIAL_BOLA = 6;    // qué tan rápido va la bola al empezar
   const VELOCIDAD_MAXIMA_BOLA = 12;
@@ -92,18 +120,18 @@
     y: ALTO - 60,               // siempre abajo
     velocidadX: 0,              // qué tan rápido se está moviendo (la usamos en los rebotes)
     xAnterior: ANCHO / 2 - 55,
-    color: '#7fd1ff'
+    colores: ['#a50044', '#004d98']   // blaugrana, como la camiseta del Barça
   };
 
   // --- La bola -------------------------------------------------------------
   const bola = {
-    radio: 9,
+    radio: 11,
     x: ANCHO / 2,
     y: barrita.y - 9,
     vx: 0,                      // velocidad horizontal
     vy: 0,                      // velocidad vertical (negativa = sube, positiva = baja)
     pegada: true,               // al inicio la bola está pegada a la barrita, esperando el disparo
-    color: '#ffffff'
+    giro: 0                     // ángulo para que el balón "ruede" al moverse
   };
 
   // --- Los ladrillos -------------------------------------------------------
@@ -111,6 +139,7 @@
 
   function crearLadrillos() {
     ladrillos = [];
+    const pais = PAISES[nivel];
     const anchoDisponible = ANCHO - MARGEN_LATERAL * 2;
     const anchoLadrillo = (anchoDisponible - ESPACIO_ENTRE_LADRILLOS * (LADRILLOS_POR_FILA - 1)) / LADRILLOS_POR_FILA;
 
@@ -121,7 +150,7 @@
           y: MARGEN_SUPERIOR + fila * (ALTO_LADRILLO + ESPACIO_ENTRE_LADRILLOS),
           ancho: anchoLadrillo,
           alto: ALTO_LADRILLO,
-          color: COLORES_FILAS[fila % COLORES_FILAS.length],
+          color: pais.colores[fila % pais.colores.length],
           vivo: true          // cuando la bola lo golpea, pasa a false y desaparece
         });
       }
@@ -131,7 +160,8 @@
   // --- Estado general del juego -------------------------------------------
   let vidas = VIDAS_INICIALES;
   let puntos = 0;
-  let estado = 'jugando';   // puede ser: 'jugando', 'perdiste', 'ganaste'
+  let nivel = 0;            // índice del país en el que estamos (0 = Italia)
+  let estado = 'jugando';   // puede ser: 'jugando', 'nivel-superado', 'perdiste', 'ganaste'
 
   function pegarBolaALaBarrita() {
     bola.pegada = true;
@@ -146,13 +176,22 @@
     bola.pegada = false;
     // Sale hacia arriba, un poco inclinada hacia donde se mueve la barrita
     const direccion = barrita.velocidadX > 0 ? 1 : barrita.velocidadX < 0 ? -1 : (Math.random() < 0.5 ? -1 : 1);
-    bola.vx = direccion * VELOCIDAD_INICIAL_BOLA * 0.5;
-    bola.vy = -VELOCIDAD_INICIAL_BOLA;
+    const velocidad = VELOCIDAD_INICIAL_BOLA + nivel * 0.5;  // cada país es un poquito más rápido
+    bola.vx = direccion * velocidad * 0.5;
+    bola.vy = -velocidad;
   }
 
   function reiniciarJuego() {
     vidas = VIDAS_INICIALES;
     puntos = 0;
+    nivel = 0;
+    estado = 'jugando';
+    crearLadrillos();
+    pegarBolaALaBarrita();
+  }
+
+  function siguienteNivel() {
+    nivel++;
     estado = 'jugando';
     crearLadrillos();
     pegarBolaALaBarrita();
@@ -204,6 +243,8 @@
   function accionPrincipal() {
     if (estado === 'jugando') {
       dispararBola();
+    } else if (estado === 'nivel-superado') {
+      siguienteNivel();
     } else {
       reiniciarJuego();
     }
@@ -231,9 +272,10 @@
       return;
     }
 
-    // Mover la bola
+    // Mover la bola (y hacerla girar según lo rápido que va)
     bola.x += bola.vx;
     bola.y += bola.vy;
+    bola.giro += bola.vx * 0.05;
 
     // Rebote en las paredes de los lados
     if (bola.x - bola.radio < 0) {
@@ -282,9 +324,10 @@
       }
     }
 
-    // ¿Ya no quedan ladrillos? ¡Ganaste!
+    // ¿Ya no quedan ladrillos? Pasamos al siguiente país, o ganamos si era el último.
     if (ladrillos.every(l => !l.vivo)) {
-      estado = 'ganaste';
+      puntos += 50; // bono por terminar el país
+      estado = (nivel + 1 < PAISES.length) ? 'nivel-superado' : 'ganaste';
     }
   }
 
@@ -352,23 +395,22 @@
       dibujarRectanguloRedondo(l.x, l.y, l.ancho, l.alto, 6);
     }
 
-    // Barrita
-    ctx.fillStyle = barrita.color;
-    dibujarRectanguloRedondo(barrita.x, barrita.y, barrita.ancho, barrita.alto, 8);
+    // Barrita con franjas blaugrana
+    dibujarBarrita();
 
-    // Bola
-    ctx.fillStyle = bola.color;
-    ctx.beginPath();
-    ctx.arc(bola.x, bola.y, bola.radio, 0, Math.PI * 2);
-    ctx.fill();
+    // Balón de fútbol
+    dibujarBalon(bola.x, bola.y, bola.radio, bola.giro);
 
-    // Marcador: puntos y vidas
+    // Marcador: puntos, país y vidas
+    const pais = PAISES[nivel];
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 24px system-ui, sans-serif';
+    ctx.font = 'bold 22px system-ui, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('Puntos: ' + puntos, 20, 40);
+    ctx.fillText('Puntos: ' + puntos, 20, 85);
+    ctx.textAlign = 'center';
+    ctx.fillText(pais.bandera + ' ' + pais.nombre, ANCHO / 2, 85);
     ctx.textAlign = 'right';
-    ctx.fillText('Vidas: ' + '❤'.repeat(vidas), ANCHO - 20, 40);
+    ctx.fillText('❤'.repeat(vidas), ANCHO - 20, 85);
 
     // Mensajes
     ctx.textAlign = 'center';
@@ -377,12 +419,28 @@
       ctx.fillStyle = '#c9d4ff';
       ctx.fillText('Toca la pantalla o presiona ESPACIO para lanzar', ANCHO / 2, ALTO / 2);
     }
+    if (estado === 'nivel-superado') {
+      const siguiente = PAISES[nivel + 1];
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(0, 0, ANCHO, ALTO);
+      ctx.fillStyle = '#ffcc00';
+      ctx.font = 'bold 48px system-ui, sans-serif';
+      ctx.fillText('¡GOLAZO!', ANCHO / 2, ALTO / 2 - 60);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '26px system-ui, sans-serif';
+      ctx.fillText('Terminaste ' + pais.nombre + ' ' + pais.bandera, ANCHO / 2, ALTO / 2 - 10);
+      ctx.fillText('Siguiente destino: ' + siguiente.nombre + ' ' + siguiente.bandera, ANCHO / 2, ALTO / 2 + 30);
+      ctx.fillStyle = '#c9d4ff';
+      ctx.font = '22px system-ui, sans-serif';
+      ctx.fillText('Toca o haz clic para viajar', ANCHO / 2, ALTO / 2 + 80);
+    }
     if (estado === 'perdiste' || estado === 'ganaste') {
       ctx.fillStyle = 'rgba(0,0,0,0.6)';
       ctx.fillRect(0, 0, ANCHO, ALTO);
+      ctx.fillStyle = estado === 'ganaste' ? '#ffcc00' : '#ffffff';
+      ctx.font = 'bold 52px system-ui, sans-serif';
+      ctx.fillText(estado === 'ganaste' ? '¡CAMPEÓN DEL MUNDO!' : 'FIN DEL PARTIDO', ANCHO / 2, ALTO / 2 - 30);
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 56px system-ui, sans-serif';
-      ctx.fillText(estado === 'ganaste' ? '¡GANASTE!' : 'FIN DEL JUEGO', ANCHO / 2, ALTO / 2 - 30);
       ctx.font = '26px system-ui, sans-serif';
       ctx.fillText('Puntos: ' + puntos, ANCHO / 2, ALTO / 2 + 20);
       ctx.fillStyle = '#c9d4ff';
@@ -391,8 +449,68 @@
     }
   }
 
+  // La barrita es la camiseta del Barça: franjas azul y grana
+  function dibujarBarrita() {
+    const franjas = 6;
+    const anchoFranja = barrita.ancho / franjas;
+    ctx.save();
+    // Recortamos con forma redondeada para que las franjas no se salgan
+    ctx.beginPath();
+    caminoRectanguloRedondo(barrita.x, barrita.y, barrita.ancho, barrita.alto, 8);
+    ctx.clip();
+    for (let i = 0; i < franjas; i++) {
+      ctx.fillStyle = barrita.colores[i % 2];
+      ctx.fillRect(barrita.x + i * anchoFranja, barrita.y, anchoFranja + 1, barrita.alto);
+    }
+    ctx.restore();
+  }
+
+  // Un balón de fútbol: círculo blanco con pentágonos negros que giran
+  function dibujarBalon(x, y, r, giro) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.clip();                      // lo que dibujemos ahora se queda dentro del círculo
+    ctx.rotate(giro);
+    ctx.fillStyle = '#111111';
+    // Pentágono del centro
+    pentagono(0, 0, r * 0.38);
+    // Cinco pentágonos pequeños alrededor
+    for (let i = 0; i < 5; i++) {
+      const a = Math.PI / 2 + i * (Math.PI * 2 / 5);
+      pentagono(Math.cos(a) * r * 0.78, Math.sin(a) * r * 0.78, r * 0.26);
+    }
+    ctx.restore();
+    // Borde
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.strokeStyle = '#333';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  function pentagono(cx, cy, r) {
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const a = -Math.PI / 2 + i * (Math.PI * 2 / 5);
+      const px = cx + Math.cos(a) * r;
+      const py = cy + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+
   function dibujarRectanguloRedondo(x, y, ancho, alto, radio) {
     ctx.beginPath();
+    caminoRectanguloRedondo(x, y, ancho, alto, radio);
+    ctx.fill();
+  }
+
+  function caminoRectanguloRedondo(x, y, ancho, alto, radio) {
     ctx.moveTo(x + radio, y);
     ctx.lineTo(x + ancho - radio, y);
     ctx.quadraticCurveTo(x + ancho, y, x + ancho, y + radio);
@@ -403,7 +521,6 @@
     ctx.lineTo(x, y + radio);
     ctx.quadraticCurveTo(x, y, x + radio, y);
     ctx.closePath();
-    ctx.fill();
   }
 
   // --- EL BUCLE DEL JUEGO -------------------------------------------------

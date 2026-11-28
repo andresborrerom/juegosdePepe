@@ -1,0 +1,38 @@
+// Service worker: guarda una copia de los juegos para jugar sin internet.
+// Cuando cambiamos algo, subimos el número de VERSION para que se actualice.
+const VERSION = 'juegos-locos-v1';
+const ARCHIVOS = [
+  './',
+  './index.html',
+  './manifest.json',
+  './iconos/icono-192.png',
+  './iconos/icono-512.png',
+  './iconos/apple-touch-icon.png',
+  './rompe-ladrillos/index.html',
+  './rompe-ladrillos/icono.svg'
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ARCHIVOS)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys().then((claves) => Promise.all(claves.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+// Primero intenta internet (para tener la última versión); si falla, usa la copia guardada.
+self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET') return;
+  e.respondWith(
+    fetch(e.request)
+      .then((resp) => {
+        const copia = resp.clone();
+        caches.open(VERSION).then((c) => c.put(e.request, copia));
+        return resp;
+      })
+      .catch(() => caches.match(e.request))
+  );
+});
