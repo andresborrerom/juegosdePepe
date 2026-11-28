@@ -1,0 +1,13 @@
+{
+  "name": "Rompe Ladrillos",
+  "short_name": "Ladrillos",
+  "description": "Juego de romper ladrillos hecho por Pepe y Andrés.",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#101428",
+  "theme_color": "#101428",
+  "icons": [
+    { "src": "icono.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

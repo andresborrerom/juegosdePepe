@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <!-- Esto hace que en iPad y celular el juego ocupe toda la pantalla y no se pueda hacer zoom por accidente -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#101428">
+  <link rel="manifest" href="manifest.json">
+  <title>Rompe Ladrillos</title>
+  <style>
+    /* La página entera es oscura y sin márgenes */
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: #101428;
+      overflow: hidden;
+      touch-action: none;       /* evita que el dedo haga scroll en el celular */
+      -webkit-user-select: none;
+      user-select: none;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    /* El lienzo (canvas) es donde se dibuja todo el juego */
+    #juego {
+      display: block;
+      margin: 0 auto;
+      background: #1a1f3a;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="juego"></canvas>
+
+  <script>
+  // =====================================================================
+  //  ROMPE LADRILLOS - versión 1
+  //  Hecho por Pepe, Andrés y Claude.
+  //
+  //  Cómo funciona un juego:
+  //    1. Dibujamos todo en la pantalla (la barrita, la bola, los ladrillos).
+  //    2. Movemos las cosas un poquito.
+  //    3. Revisamos si algo chocó con algo.
+  //    4. Borramos la pantalla y volvemos al paso 1... ¡60 veces por segundo!
+  //  A ese ciclo se le llama "game loop" (el bucle del juego).
+  // =====================================================================
+
+  // --- El lienzo donde dibujamos -----------------------------------------
+  const canvas = document.getElementById('juego');
+  const ctx = canvas.getContext('2d');
+
+  // El juego "piensa" en un tamaño fijo (600 de ancho x 800 de alto).
+  // Luego lo escalamos para que quepa en cualquier pantalla: PC, iPad o celular.
+  const ANCHO = 600;
+  const ALTO = 800;
+  let escala = 1; // cuánto agrandamos o achicamos el dibujo
+
+  function ajustarTamano() {
+    // Buscamos la escala más grande que quepa en la ventana sin deformarse
+    escala = Math.min(window.innerWidth / ANCHO, window.innerHeight / ALTO);
+    canvas.width = ANCHO * escala * devicePixelRatio;
+    canvas.height = ALTO * escala * devicePixelRatio;
+    canvas.style.width = (ANCHO * escala) + 'px';
+    canvas.style.height = (ALTO * escala) + 'px';
+    // Centramos verticalmente
+    canvas.style.marginTop = ((window.innerHeight - ALTO * escala) / 2) + 'px';
+    ctx.setTransform(escala * devicePixelRatio, 0, 0, escala * devicePixelRatio, 0, 0);
+  }
+  window.addEventListener('resize', ajustarTamano);
+  ajustarTamano();
+
+  // --- Configuración del juego (¡aquí se puede jugar con los números!) -----
+  const FILAS_DE_LADRILLOS = 3;        // "3 capas de ladrillos"
+  const LADRILLOS_POR_FILA = 8;
+  const ALTO_LADRILLO = 28;
+  const ESPACIO_ENTRE_LADRILLOS = 6;
+  const MARGEN_LATERAL = 20;
+  const MARGEN_SUPERIOR = 80;
+  const COLORES_FILAS = ['#ff5e5e', '#ffb84d', '#5ee07a']; // rojo, naranja, verde
+
+  const VELOCIDAD_INICIAL_BOLA = 6;    // qué tan rápido va la bola al empezar
+  const VELOCIDAD_MAXIMA_BOLA = 12;
+  const VIDAS_INICIALES = 3;
+
+  // --- La barrita (paleta) ----------------------------------------------
+  const barrita = {
+    ancho: 110,
+    alto: 16,
+    x: ANCHO / 2 - 55,          // posición horizontal (esquina izquierda)
+    y: ALTO - 60,               // siempre abajo
+    velocidadX: 0,              // qué tan rápido se está moviendo (la usamos en los rebotes)
+    xAnterior: ANCHO / 2 - 55,
+    color: '#7fd1ff'
+  };
+
+  // --- La bola -------------------------------------------------------------
+  const bola = {
+    radio: 9,
+    x: ANCHO / 2,
+    y: barrita.y - 9,
+    vx: 0,                      // velocidad horizontal
+    vy: 0,                      // velocidad vertical (negativa = sube, positiva = baja)
+    pegada: true,               // al inicio la bola está pegada a la barrita, esperando el disparo
+    color: '#ffffff'
+  };
+
+  // --- Los ladrillos -------------------------------------------------------
+  let ladrillos = [];
+
+  function crearLadrillos() {
+    ladrillos = [];
+    const anchoDisponible = ANCHO - MARGEN_LATERAL * 2;
+    const anchoLadrillo = (anchoDisponible - ESPACIO_ENTRE_LADRILLOS * (LADRILLOS_POR_FILA - 1)) / LADRILLOS_POR_FILA;
+
+    for (let fila = 0; fila < FILAS_DE_LADRILLOS; fila++) {
+      for (let col = 0; col < LADRILLOS_POR_FILA; col++) {
+        ladrillos.push({
+          x: MARGEN_LATERAL + col * (anchoLadrillo + ESPACIO_ENTRE_LADRILLOS),
+          y: MARGEN_SUPERIOR + fila * (ALTO_LADRILLO + ESPACIO_ENTRE_LADRILLOS),
+          ancho: anchoLadrillo,
+          alto: ALTO_LADRILLO,
+          color: COLORES_FILAS[fila % COLORES_FILAS.length],
+          vivo: true          // cuando la bola lo golpea, pasa a false y desaparece
+        });
+      }
+    }
+  }
+
+  // --- Estado general del juego -------------------------------------------
+  let vidas = VIDAS_INICIALES;
+  let puntos = 0;
+  let estado = 'jugando';   // puede ser: 'jugando', 'perdiste', 'ganaste'
+
+  function pegarBolaALaBarrita() {
+    bola.pegada = true;
+    bola.x = barrita.x + barrita.ancho / 2;
+    bola.y = barrita.y - bola.radio - 1;
+    bola.vx = 0;
+    bola.vy = 0;
+  }
+
+  function dispararBola() {
+    if (!bola.pegada) return;
+    bola.pegada = false;
+    // Sale hacia arriba, un poco inclinada hacia donde se mueve la barrita
+    const direccion = barrita.velocidadX > 0 ? 1 : barrita.velocidadX < 0 ? -1 : (Math.random() < 0.5 ? -1 : 1);
+    bola.vx = direccion * VELOCIDAD_INICIAL_BOLA * 0.5;
+    bola.vy = -VELOCIDAD_INICIAL_BOLA;
+  }
+
+  function reiniciarJuego() {
+    vidas = VIDAS_INICIALES;
+    puntos = 0;
+    estado = 'jugando';
+    crearLadrillos();
+    pegarBolaALaBarrita();
+  }
+
+  // --- Controles: ratón, teclado y dedo ---------------------------------
+  // Convertimos la posición del ratón/dedo en la pantalla a la posición "del juego"
+  function moverBarritaA(xPantalla) {
+    const rect = canvas.getBoundingClientRect();
+    const xJuego = (xPantalla - rect.left) / escala;
+    barrita.x = xJuego - barrita.ancho / 2;
+    limitarBarrita();
+  }
+
+  function limitarBarrita() {
+    // Que no se salga por los lados
+    if (barrita.x < 0) barrita.x = 0;
+    if (barrita.x + barrita.ancho > ANCHO) barrita.x = ANCHO - barrita.ancho;
+  }
+
+  // Ratón (PC)
+  canvas.addEventListener('mousemove', (e) => moverBarritaA(e.clientX));
+  canvas.addEventListener('mousedown', accionPrincipal);
+
+  // Dedo (iPad y celular)
+  canvas.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    moverBarritaA(e.touches[0].clientX);
+    accionPrincipal();
+  }, { passive: false });
+  canvas.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    moverBarritaA(e.touches[0].clientX);
+  }, { passive: false });
+
+  // Teclado (PC): flechas para mover, espacio para disparar
+  const teclas = { izquierda: false, derecha: false };
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'a') teclas.izquierda = true;
+    if (e.key === 'ArrowRight' || e.key === 'd') teclas.derecha = true;
+    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); accionPrincipal(); }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'a') teclas.izquierda = false;
+    if (e.key === 'ArrowRight' || e.key === 'd') teclas.derecha = false;
+  });
+
+  // Un clic / toque / espacio hace lo "principal": disparar la bola o reiniciar
+  function accionPrincipal() {
+    if (estado === 'jugando') {
+      dispararBola();
+    } else {
+      reiniciarJuego();
+    }
+  }
+
+  // --- ACTUALIZAR: mover todo y revisar choques --------------------------
+  function actualizar() {
+    // Mover la barrita con el teclado
+    const VELOCIDAD_TECLADO = 9;
+    if (teclas.izquierda) barrita.x -= VELOCIDAD_TECLADO;
+    if (teclas.derecha) barrita.x += VELOCIDAD_TECLADO;
+    limitarBarrita();
+
+    // Medimos qué tan rápido se movió la barrita en este instante.
+    // Esto es lo que hace que la bola salga hacia un lado u otro al rebotar.
+    barrita.velocidadX = barrita.x - barrita.xAnterior;
+    barrita.xAnterior = barrita.x;
+
+    if (estado !== 'jugando') return;
+
+    if (bola.pegada) {
+      // La bola viaja con la barrita hasta que la disparemos
+      bola.x = barrita.x + barrita.ancho / 2;
+      bola.y = barrita.y - bola.radio - 1;
+      return;
+    }
+
+    // Mover la bola
+    bola.x += bola.vx;
+    bola.y += bola.vy;
+
+    // Rebote en las paredes de los lados
+    if (bola.x - bola.radio < 0) {
+      bola.x = bola.radio;
+      bola.vx = -bola.vx;
+    }
+    if (bola.x + bola.radio > ANCHO) {
+      bola.x = ANCHO - bola.radio;
+      bola.vx = -bola.vx;
+    }
+    // Rebote en el techo
+    if (bola.y - bola.radio < 0) {
+      bola.y = bola.radio;
+      bola.vy = -bola.vy;
+    }
+
+    // ¿Se cayó por abajo? Perdemos una vida.
+    if (bola.y - bola.radio > ALTO) {
+      vidas--;
+      if (vidas <= 0) {
+        estado = 'perdiste';
+      } else {
+        pegarBolaALaBarrita();
+      }
+      return;
+    }
+
+    // Rebote en la barrita (solo cuando la bola va bajando)
+    if (
+      bola.vy > 0 &&
+      bola.y + bola.radio >= barrita.y &&
+      bola.y - bola.radio <= barrita.y + barrita.alto &&
+      bola.x >= barrita.x - bola.radio &&
+      bola.x <= barrita.x + barrita.ancho + bola.radio
+    ) {
+      rebotarEnBarrita();
+    }
+
+    // Choque con ladrillos
+    for (const ladrillo of ladrillos) {
+      if (!ladrillo.vivo) continue;
+      if (chocaConLadrillo(ladrillo)) {
+        ladrillo.vivo = false;
+        puntos += 10;
+        break; // solo rompemos un ladrillo por instante
+      }
+    }
+
+    // ¿Ya no quedan ladrillos? ¡Ganaste!
+    if (ladrillos.every(l => !l.vivo)) {
+      estado = 'ganaste';
+    }
+  }
+
+  // Aquí está la "física" del rebote en la barrita.
+  // El ángulo de salida depende de:
+  //   a) en qué parte de la barrita golpea (centro = recto, orilla = muy inclinado)
+  //   b) hacia dónde se mueve la barrita (le da un "empujón" a la bola)
+  //   c) la velocidad que ya traía la bola (se conserva y aumenta un poquito)
+  function rebotarEnBarrita() {
+    // a) Punto de impacto: va de -1 (orilla izquierda) a +1 (orilla derecha)
+    const centroBarrita = barrita.x + barrita.ancho / 2;
+    let impacto = (bola.x - centroBarrita) / (barrita.ancho / 2);
+    impacto = Math.max(-1, Math.min(1, impacto));
+
+    // c) Velocidad total que traía la bola (un poquito más rápida cada rebote)
+    let velocidad = Math.hypot(bola.vx, bola.vy) * 1.03;
+    velocidad = Math.min(velocidad, VELOCIDAD_MAXIMA_BOLA);
+
+    // Ángulo máximo de salida: 60 grados hacia los lados
+    const ANGULO_MAXIMO = Math.PI / 3;
+    const angulo = impacto * ANGULO_MAXIMO;
+
+    bola.vx = Math.sin(angulo) * velocidad;
+    bola.vy = -Math.cos(angulo) * velocidad;   // negativo = hacia arriba
+
+    // b) El movimiento de la barrita empuja la bola hacia ese lado
+    bola.vx += barrita.velocidadX * 0.35;
+
+    // Que nunca salga casi horizontal (sería aburrido y eterno)
+    const minimoVertical = velocidad * 0.35;
+    if (-bola.vy < minimoVertical) bola.vy = -minimoVertical;
+
+    // Sacamos la bola de la barrita para que no "se pegue"
+    bola.y = barrita.y - bola.radio - 1;
+  }
+
+  // Revisa si la bola toca un ladrillo y, si es así, la hace rebotar
+  function chocaConLadrillo(l) {
+    // Buscamos el punto del ladrillo más cercano al centro de la bola
+    const puntoX = Math.max(l.x, Math.min(bola.x, l.x + l.ancho));
+    const puntoY = Math.max(l.y, Math.min(bola.y, l.y + l.alto));
+    const dx = bola.x - puntoX;
+    const dy = bola.y - puntoY;
+    if (dx * dx + dy * dy > bola.radio * bola.radio) return false; // no toca
+
+    // ¿Chocó por un lado o por arriba/abajo? Rebota hacia el lado correcto.
+    if (Math.abs(dx) > Math.abs(dy)) {
+      bola.vx = -bola.vx;
+    } else {
+      bola.vy = -bola.vy;
+    }
+    return true;
+  }
+
+  // --- DIBUJAR: pintar todo en la pantalla ------------------------------
+  function dibujar() {
+    // Borramos todo
+    ctx.fillStyle = '#1a1f3a';
+    ctx.fillRect(0, 0, ANCHO, ALTO);
+
+    // Ladrillos
+    for (const l of ladrillos) {
+      if (!l.vivo) continue;
+      ctx.fillStyle = l.color;
+      dibujarRectanguloRedondo(l.x, l.y, l.ancho, l.alto, 6);
+    }
+
+    // Barrita
+    ctx.fillStyle = barrita.color;
+    dibujarRectanguloRedondo(barrita.x, barrita.y, barrita.ancho, barrita.alto, 8);
+
+    // Bola
+    ctx.fillStyle = bola.color;
+    ctx.beginPath();
+    ctx.arc(bola.x, bola.y, bola.radio, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Marcador: puntos y vidas
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 24px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('Puntos: ' + puntos, 20, 40);
+    ctx.textAlign = 'right';
+    ctx.fillText('Vidas: ' + '❤'.repeat(vidas), ANCHO - 20, 40);
+
+    // Mensajes
+    ctx.textAlign = 'center';
+    if (estado === 'jugando' && bola.pegada) {
+      ctx.font = '22px system-ui, sans-serif';
+      ctx.fillStyle = '#c9d4ff';
+      ctx.fillText('Toca la pantalla o presiona ESPACIO para lanzar', ANCHO / 2, ALTO / 2);
+    }
+    if (estado === 'perdiste' || estado === 'ganaste') {
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(0, 0, ANCHO, ALTO);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 56px system-ui, sans-serif';
+      ctx.fillText(estado === 'ganaste' ? '¡GANASTE!' : 'FIN DEL JUEGO', ANCHO / 2, ALTO / 2 - 30);
+      ctx.font = '26px system-ui, sans-serif';
+      ctx.fillText('Puntos: ' + puntos, ANCHO / 2, ALTO / 2 + 20);
+      ctx.fillStyle = '#c9d4ff';
+      ctx.font = '22px system-ui, sans-serif';
+      ctx.fillText('Toca o haz clic para jugar otra vez', ANCHO / 2, ALTO / 2 + 70);
+    }
+  }
+
+  function dibujarRectanguloRedondo(x, y, ancho, alto, radio) {
+    ctx.beginPath();
+    ctx.moveTo(x + radio, y);
+    ctx.lineTo(x + ancho - radio, y);
+    ctx.quadraticCurveTo(x + ancho, y, x + ancho, y + radio);
+    ctx.lineTo(x + ancho, y + alto - radio);
+    ctx.quadraticCurveTo(x + ancho, y + alto, x + ancho - radio, y + alto);
+    ctx.lineTo(x + radio, y + alto);
+    ctx.quadraticCurveTo(x, y + alto, x, y + alto - radio);
+    ctx.lineTo(x, y + radio);
+    ctx.quadraticCurveTo(x, y, x + radio, y);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // --- EL BUCLE DEL JUEGO -------------------------------------------------
+  // El navegador llama a esta función unas 60 veces por segundo.
+  function bucle() {
+    actualizar();
+    dibujar();
+    requestAnimationFrame(bucle);
+  }
+
+  // ¡Arrancamos!
+  reiniciarJuego();
+  bucle();
+  </script>
+</body>
+</html>
