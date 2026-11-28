@@ -74,6 +74,9 @@ las vidas y el número de filas.
   peligros de la casa: la ventana, el enchufe, la estufa o la escalera.
 - Corre hasta el bebé y tócalo para llevarlo de vuelta a la alfombra. Cada
   rescate vale 1 punto y el bebé gatea un poquito más rápido la próxima vez.
+- El rescate solo cuenta cuando el bebé ya salió de la alfombra, y el bebé casi
+  siempre se va hacia el peligro que queda más lejos del niñero. Así no sirve
+  quedarse parado en el medio.
 - Si el bebé llega a un peligro, se pone a llorar y pierdes un corazón. Con
   3 corazones perdidos, llega mamá y termina el juego.
 - De vez en cuando aparece un biberón: si lo recoges, ganas una vida.

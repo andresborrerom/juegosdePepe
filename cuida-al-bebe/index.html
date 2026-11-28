@@ -61,11 +61,12 @@
 
   // --- Configuración del juego (¡aquí se puede jugar con los números!) -----
   const VIDAS_INICIALES = 3;
-  const VELOCIDAD_INICIAL_BEBE = 1.3;     // qué tan rápido gatea al empezar
-  const VELOCIDAD_EXTRA_POR_RESCATE = 0.12; // cuánto más rápido va tras cada rescate
-  const VELOCIDAD_MAXIMA_BEBE = 4.5;
-  const VELOCIDAD_NINERO = 5.5;           // qué tan rápido corre el niñero
-  const RADIO_RESCATE = 42;               // qué tan cerca hay que estar para agarrar al bebé
+  const VELOCIDAD_INICIAL_BEBE = 1.4;     // qué tan rápido gatea al empezar
+  const VELOCIDAD_EXTRA_POR_RESCATE = 0.15; // cuánto más rápido va tras cada rescate
+  const VELOCIDAD_MAXIMA_BEBE = 3.6;
+  const VELOCIDAD_NINERO = 3.4;           // qué tan rápido corre el niñero (el bebé nunca lo supera)
+  const RADIO_RESCATE = 40;               // qué tan cerca hay que estar para agarrar al bebé
+  const PROBABILIDAD_HUIR_DEL_NINERO = 0.7; // qué tan seguido el bebé elige el peligro más lejos del niñero
   const PAUSA_EN_ALFOMBRA = 70;           // cuadros que el bebé descansa tras un rescate (60 = 1 segundo)
   const PAUSA_LLORANDO = 110;             // cuadros que llora cuando llega a un peligro
   const PROBABILIDAD_BIBERON = 0.004;     // probabilidad por cuadro de que aparezca un biberón (da una vida)
@@ -87,14 +88,12 @@
     velocidad: VELOCIDAD_INICIAL_BEBE,
     objetivo: null,         // el peligro hacia el que gatea
     estado: 'descansando',  // 'descansando', 'gateando', 'llorando'
-    pausa: PAUSA_EN_ALFOMBRA,
-    cara: '👶'
+    pausa: PAUSA_EN_ALFOMBRA
   };
 
   const ninero = {
     x: ALFOMBRA.x, y: ALFOMBRA.y + 180,
-    objetivoX: ALFOMBRA.x, objetivoY: ALFOMBRA.y + 180,  // hacia dónde corre (el dedo o el ratón)
-    cara: '🧒'
+    objetivoX: ALFOMBRA.x, objetivoY: ALFOMBRA.y + 180   // hacia dónde corre (el dedo o el ratón)
   };
 
   let biberon = null;   // { x, y } cuando hay uno en el piso
@@ -132,8 +131,24 @@
   }
 
   function elegirPeligro() {
-    bebe.objetivo = PELIGROS[Math.floor(Math.random() * PELIGROS.length)];
+    if (Math.random() < PROBABILIDAD_HUIR_DEL_NINERO) {
+      // El bebé es astuto: se va hacia el peligro que queda más lejos del niñero
+      let masLejos = PELIGROS[0], distanciaMayor = -1;
+      for (const p of PELIGROS) {
+        const d = Math.hypot(p.x - ninero.x, p.y - ninero.y);
+        if (d > distanciaMayor) { distanciaMayor = d; masLejos = p; }
+      }
+      bebe.objetivo = masLejos;
+    } else {
+      bebe.objetivo = PELIGROS[Math.floor(Math.random() * PELIGROS.length)];
+    }
     bebe.estado = 'gateando';
+  }
+
+  // ¿El bebé está dentro de la alfombra? Ahí está a salvo y no hace falta rescatarlo.
+  function bebeEnAlfombra() {
+    return Math.abs(bebe.x - ALFOMBRA.x) < ALFOMBRA.ancho / 2 + 10 &&
+           Math.abs(bebe.y - ALFOMBRA.y) < ALFOMBRA.alto / 2 + 10;
   }
 
   // --- Controles ---------------------------------------------------------------
@@ -213,8 +228,10 @@
       if (bebe.pausa <= 0) llevarBebeALaAlfombra();
     }
 
-    // ¿El niñero alcanzó al bebé mientras gateaba? ¡Rescate!
-    if (bebe.estado === 'gateando' && Math.hypot(ninero.x - bebe.x, ninero.y - bebe.y) < RADIO_RESCATE) {
+    // ¿El niñero alcanzó al bebé fuera de la alfombra? ¡Rescate!
+    // (Dentro de la alfombra no cuenta: así no vale quedarse parado en el medio.)
+    if (bebe.estado === 'gateando' && !bebeEnAlfombra() &&
+        Math.hypot(ninero.x - bebe.x, ninero.y - bebe.y) < RADIO_RESCATE) {
       rescates++;
       bebe.velocidad = Math.min(bebe.velocidad + VELOCIDAD_EXTRA_POR_RESCATE, VELOCIDAD_MAXIMA_BEBE);
       mostrarAviso('¡Salvado! +1', bebe.x, bebe.y - 40, '#2b8a3e');
@@ -287,18 +304,10 @@
       ctx.globalAlpha = 1;
     }
 
-    // Bebé (con sombra y, si llora, lágrimas)
-    ctx.fillStyle = 'rgba(0,0,0,0.15)';
-    ctx.beginPath(); ctx.ellipse(bebe.x, bebe.y + 22, 22, 8, 0, 0, Math.PI * 2); ctx.fill();
-    const meneo = bebe.estado === 'gateando' ? Math.sin(cuadros / 4) * 3 : 0; // se mueve al gatear
-    ctx.font = '48px system-ui, sans-serif';
-    ctx.fillText(bebe.estado === 'llorando' ? '😭' : bebe.cara, bebe.x, bebe.y + meneo);
-
-    // Niñero
-    ctx.fillStyle = 'rgba(0,0,0,0.15)';
-    ctx.beginPath(); ctx.ellipse(ninero.x, ninero.y + 26, 24, 8, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.font = '56px system-ui, sans-serif';
-    ctx.fillText(ninero.cara, ninero.x, ninero.y);
+    // Bebé y niñero, dibujados con formas (se ven igual en todos los aparatos)
+    const meneo = bebe.estado === 'gateando' ? Math.sin(cuadros / 4) * 3 : 0; // se menea al gatear
+    dibujarBebe(bebe.x, bebe.y + meneo, bebe.estado === 'llorando');
+    dibujarNinero(ninero.x, ninero.y);
     ctx.textBaseline = 'alphabetic';
 
     // Avisos flotantes
@@ -335,6 +344,79 @@
       ctx.font = '22px system-ui, sans-serif';
       ctx.fillText(estado === 'inicio' ? 'Toca o haz clic para empezar' : 'Toca o haz clic para jugar otra vez', ANCHO / 2, ALTO / 2 + 130);
     }
+  }
+
+  function dibujarSombra(x, y, ancho) {
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.beginPath(); ctx.ellipse(x, y, ancho, ancho * 0.35, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function dibujarBebe(x, y, llorando) {
+    dibujarSombra(x, y + 30, 26);
+    // Cuerpo (pijama blanco)
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#c9c9c9';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(x, y + 16, 22, 16, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // Cabeza
+    ctx.fillStyle = '#ffd8b1';
+    ctx.strokeStyle = '#e0b48c';
+    ctx.beginPath(); ctx.arc(x, y - 6, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // Rulito de pelo
+    ctx.strokeStyle = '#b5713f';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(x + 2, y - 30, 6, Math.PI, Math.PI * 2.2); ctx.stroke();
+    // Ojos
+    ctx.fillStyle = '#222';
+    if (llorando) {
+      ctx.lineWidth = 3; ctx.strokeStyle = '#222';
+      ctx.beginPath(); ctx.moveTo(x - 13, y - 12); ctx.lineTo(x - 5, y - 8); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + 13, y - 12); ctx.lineTo(x + 5, y - 8); ctx.stroke();
+      // Lágrimas
+      ctx.fillStyle = '#4dabf7';
+      ctx.beginPath(); ctx.ellipse(x - 12, y + 2 + (cuadros % 10), 3, 6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(x + 12, y + 2 + ((cuadros + 5) % 10), 3, 6, 0, 0, Math.PI * 2); ctx.fill();
+      // Boca abierta
+      ctx.fillStyle = '#c92a2a';
+      ctx.beginPath(); ctx.ellipse(x, y + 4, 7, 6, 0, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.beginPath(); ctx.arc(x - 8, y - 8, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + 8, y - 8, 3, 0, Math.PI * 2); ctx.fill();
+      // Sonrisa
+      ctx.strokeStyle = '#222'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, y - 2, 7, 0.2, Math.PI - 0.2); ctx.stroke();
+      // Cachetes
+      ctx.fillStyle = 'rgba(255,120,120,0.5)';
+      ctx.beginPath(); ctx.arc(x - 14, y - 1, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + 14, y - 1, 4, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  function dibujarNinero(x, y) {
+    dibujarSombra(x, y + 36, 28);
+    // Cuerpo con la camiseta del Barça
+    ctx.save();
+    ctx.beginPath(); ctx.ellipse(x, y + 18, 24, 20, 0, 0, Math.PI * 2); ctx.clip();
+    const colores = ['#a50044', '#004d98'];
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = colores[i % 2];
+      ctx.fillRect(x - 24 + i * 8, y - 2, 9, 40);
+    }
+    ctx.restore();
+    // Cabeza
+    ctx.fillStyle = '#ffd8b1';
+    ctx.strokeStyle = '#e0b48c';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y - 10, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // Pelo
+    ctx.fillStyle = '#5c3a1e';
+    ctx.beginPath(); ctx.arc(x, y - 14, 22, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
+    // Ojos y sonrisa
+    ctx.fillStyle = '#222';
+    ctx.beginPath(); ctx.arc(x - 8, y - 10, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + 8, y - 10, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#222';
+    ctx.beginPath(); ctx.arc(x, y - 4, 8, 0.2, Math.PI - 0.2); ctx.stroke();
   }
 
   function dibujarRectanguloRedondo(x, y, ancho, alto, radio) {
