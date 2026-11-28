@@ -112,10 +112,14 @@
   const VELOCIDAD_MAXIMA_BOLA = 12;
   const VIDAS_INICIALES = 3;
   // Ladrillos especiales (ideas de Pepe). Cuántos hay de cada tipo en cada país:
-  const LADRILLOS_DE_VIDA_POR_PAIS = 2;     // ❤  al romperlos ganas una vida
-  const LADRILLOS_DE_GRANDE_POR_PAIS = 2;   // ↔  al romperlos la barrita se vuelve más grande
+  const LADRILLOS_DE_VIDA_POR_PAIS = 1;     // ❤  al romperlos ganas una vida...
+  const PROBABILIDAD_DE_VIDA = 0.4;         // ...pero solo aparecen algunas veces (0.4 = 4 de cada 10 países)
+  const LADRILLOS_DE_GRANDE_POR_PAIS = 2;   // ◀▶ al romperlos la barrita se vuelve más grande
+  const LADRILLOS_MALOS_POR_PAIS = 2;       // ☠  al romperlos la barrita se encoge y el balón se acelera
   const CUANTO_CRECE_LA_BARRITA = 40;       // píxeles que crece cada vez
+  const CUANTO_ENCOGE_LA_BARRITA = 30;      // píxeles que encoge con un ladrillo malo
   const ANCHO_MAXIMO_BARRITA = 240;         // para que no ocupe toda la pantalla
+  const ANCHO_MINIMO_BARRITA = 60;          // para que siempre se pueda jugar
 
   // --- La barrita (paleta) ----------------------------------------------
   const ANCHO_NORMAL_BARRITA = 110;
@@ -158,14 +162,18 @@
           alto: ALTO_LADRILLO,
           color: pais.colores[fila % pais.colores.length],
           vivo: true,         // cuando la bola lo golpea, pasa a false y desaparece
-          poder: null         // null = normal, 'vida' = corazón, 'grande' = agranda la barrita
+          poder: null         // null = normal, 'vida' = corazón, 'grande' = agranda, 'malo' = encoge y acelera
         });
       }
     }
 
     // Elegimos al azar unos pocos ladrillos especiales de cada tipo
-    repartirPoder('vida', LADRILLOS_DE_VIDA_POR_PAIS);
+    repartirPoder('malo', LADRILLOS_MALOS_POR_PAIS);
     repartirPoder('grande', LADRILLOS_DE_GRANDE_POR_PAIS);
+    // El corazón de vida es raro: solo aparece algunas veces
+    if (Math.random() < PROBABILIDAD_DE_VIDA) {
+      repartirPoder('vida', LADRILLOS_DE_VIDA_POR_PAIS);
+    }
   }
 
   function repartirPoder(poder, cantidad) {
@@ -182,6 +190,8 @@
   // Avisos que flotan en la pantalla un momento, como "+1 VIDA"
   let avisos = [];
   function mostrarAviso(texto, x, y, color) {
+    // Que el aviso no se salga por los lados de la pantalla
+    x = Math.max(130, Math.min(ANCHO - 130, x));
     avisos.push({ texto, x, y, color, tiempo: 60 }); // 60 cuadros = 1 segundo
   }
 
@@ -197,6 +207,23 @@
     barrita.ancho = Math.min(barrita.ancho + CUANTO_CRECE_LA_BARRITA, ANCHO_MAXIMO_BARRITA);
     barrita.x = centro - barrita.ancho / 2;
     limitarBarrita();
+  }
+
+  // La barrita se encoge (sin bajar del mínimo), castigo de los ladrillos malos
+  function encogerBarrita() {
+    const centro = barrita.x + barrita.ancho / 2;
+    barrita.ancho = Math.max(barrita.ancho - CUANTO_ENCOGE_LA_BARRITA, ANCHO_MINIMO_BARRITA);
+    barrita.x = centro - barrita.ancho / 2;
+    limitarBarrita();
+  }
+
+  // Multiplica la velocidad del balón sin cambiar su dirección
+  function acelerarBola(factor) {
+    const velocidad = Math.hypot(bola.vx, bola.vy);
+    const nueva = Math.min(velocidad * factor, VELOCIDAD_MAXIMA_BOLA);
+    if (velocidad === 0) return;
+    bola.vx = bola.vx / velocidad * nueva;
+    bola.vy = bola.vy / velocidad * nueva;
   }
 
   // Al perder una vida, la barrita vuelve a su tamaño normal
@@ -380,6 +407,11 @@
           agrandarBarrita();
           mostrarAviso('¡BARRITA GRANDE!', cx, cy, '#7fd1ff');
         }
+        if (ladrillo.poder === 'malo') {
+          encogerBarrita();
+          acelerarBola(1.15);
+          mostrarAviso('¡LADRILLO MALO! ☠', cx, cy, '#ff4d4d');
+        }
         break; // solo rompemos un ladrillo por instante
       }
     }
@@ -451,13 +483,15 @@
     // Ladrillos
     for (const l of ladrillos) {
       if (!l.vivo) continue;
-      ctx.fillStyle = l.color;
+      // Los ladrillos malos son oscuros, para que se distingan del color de la bandera
+      ctx.fillStyle = l.poder === 'malo' ? '#3b1d3b' : l.color;
       dibujarRectanguloRedondo(l.x, l.y, l.ancho, l.alto, 6);
       if (l.poder) {
         // Borde que late y un símbolo en el centro según el poder
         const latido = 1 + Math.sin(Date.now() / 150) * 0.15;
         const esVida = l.poder === 'vida';
-        ctx.strokeStyle = esVida ? '#ffcc00' : '#7fd1ff';
+        const esMalo = l.poder === 'malo';
+        ctx.strokeStyle = esVida ? '#ffcc00' : esMalo ? '#ff4d4d' : '#7fd1ff';
         ctx.lineWidth = 3;
         ctx.beginPath();
         caminoRectanguloRedondo(l.x, l.y, l.ancho, l.alto, 6);
@@ -468,6 +502,9 @@
         if (esVida) {
           ctx.fillStyle = '#ff2d6f';
           ctx.fillText('❤', l.x + l.ancho / 2, l.y + l.alto / 2 + 1);
+        } else if (esMalo) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText('☠', l.x + l.ancho / 2, l.y + l.alto / 2 + 1);
         } else {
           ctx.fillStyle = '#0b1a3a';
           ctx.fillText('◀▶', l.x + l.ancho / 2, l.y + l.alto / 2 + 1);

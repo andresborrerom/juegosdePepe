@@ -51,10 +51,13 @@ Abre la misma dirección en el navegador, o haz doble clic en el archivo
   orilla = sale inclinado), según **hacia dónde se mueve la barrita** (lo
   empuja) y **cada rebote va un poquito más rápido**.
 - Si el balón se cae, pierdes una vida. Hay 3 vidas.
-- Ladrillos especiales (ideas de Pepe), 2 de cada tipo por país:
-  - Corazón con borde dorado: al romperlo ganas una vida.
-  - Flechas con borde azul: al romperlo la barrita se vuelve más grande. Vuelve
-    a su tamaño normal cuando pierdes una vida.
+- Ladrillos especiales (ideas de Pepe):
+  - Corazón con borde dorado: al romperlo ganas una vida. Es raro: solo
+    aparece en algunos países (4 de cada 10, más o menos).
+  - Flechas con borde azul, 2 por país: la barrita se vuelve más grande.
+  - Calavera con borde rojo, 2 por país: ladrillo malo. La barrita se encoge y
+    el balón se acelera.
+  - Al perder una vida, la barrita vuelve a su tamaño normal.
 
 Controles:
 - **PC:** ratón o flechas para mover, clic o espacio para lanzar.
