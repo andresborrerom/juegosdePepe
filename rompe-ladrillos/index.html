@@ -111,6 +111,7 @@
   const VELOCIDAD_INICIAL_BOLA = 6;    // qué tan rápido va la bola al empezar
   const VELOCIDAD_MAXIMA_BOLA = 12;
   const VIDAS_INICIALES = 3;
+  const LADRILLOS_DE_VIDA_POR_PAIS = 2;   // ladrillos con corazón: al romperlos ganas una vida (idea de Pepe)
 
   // --- La barrita (paleta) ----------------------------------------------
   const barrita = {
@@ -151,10 +152,27 @@
           ancho: anchoLadrillo,
           alto: ALTO_LADRILLO,
           color: pais.colores[fila % pais.colores.length],
-          vivo: true          // cuando la bola lo golpea, pasa a false y desaparece
+          vivo: true,         // cuando la bola lo golpea, pasa a false y desaparece
+          daVida: false       // los ladrillos especiales con corazón tienen esto en true
         });
       }
     }
+
+    // Elegimos al azar unos pocos ladrillos que regalan una vida
+    let elegidos = 0;
+    while (elegidos < LADRILLOS_DE_VIDA_POR_PAIS) {
+      const candidato = ladrillos[Math.floor(Math.random() * ladrillos.length)];
+      if (!candidato.daVida) {
+        candidato.daVida = true;
+        elegidos++;
+      }
+    }
+  }
+
+  // Avisos que flotan en la pantalla un momento, como "+1 VIDA"
+  let avisos = [];
+  function mostrarAviso(texto, x, y, color) {
+    avisos.push({ texto, x, y, color, tiempo: 60 }); // 60 cuadros = 1 segundo
   }
 
   // --- Estado general del juego -------------------------------------------
@@ -252,6 +270,10 @@
 
   // --- ACTUALIZAR: mover todo y revisar choques --------------------------
   function actualizar() {
+    // Los avisos suben y se desvanecen
+    for (const a of avisos) { a.y -= 1; a.tiempo--; }
+    avisos = avisos.filter(a => a.tiempo > 0);
+
     // Mover la barrita con el teclado
     const VELOCIDAD_TECLADO = 9;
     if (teclas.izquierda) barrita.x -= VELOCIDAD_TECLADO;
@@ -320,6 +342,10 @@
       if (chocaConLadrillo(ladrillo)) {
         ladrillo.vivo = false;
         puntos += 10;
+        if (ladrillo.daVida) {
+          vidas++;
+          mostrarAviso('+1 VIDA ❤', ladrillo.x + ladrillo.ancho / 2, ladrillo.y + ladrillo.alto, '#ff6b9d');
+        }
         break; // solo rompemos un ladrillo por instante
       }
     }
@@ -393,6 +419,21 @@
       if (!l.vivo) continue;
       ctx.fillStyle = l.color;
       dibujarRectanguloRedondo(l.x, l.y, l.ancho, l.alto, 6);
+      if (l.daVida) {
+        // Borde dorado que late y un corazón en el centro
+        const latido = 1 + Math.sin(Date.now() / 150) * 0.15;
+        ctx.strokeStyle = '#ffcc00';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        caminoRectanguloRedondo(l.x, l.y, l.ancho, l.alto, 6);
+        ctx.stroke();
+        ctx.font = 'bold ' + Math.round(18 * latido) + 'px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#ff2d6f';
+        ctx.fillText('❤', l.x + l.ancho / 2, l.y + l.alto / 2 + 1);
+        ctx.textBaseline = 'alphabetic';
+      }
     }
 
     // Barrita con franjas blaugrana
@@ -410,7 +451,17 @@
     ctx.textAlign = 'center';
     ctx.fillText(pais.bandera + ' ' + pais.nombre, ANCHO / 2, 85);
     ctx.textAlign = 'right';
-    ctx.fillText('❤'.repeat(vidas), ANCHO - 20, 85);
+    ctx.fillText(vidas <= 5 ? '❤'.repeat(vidas) : '❤ x' + vidas, ANCHO - 20, 85);
+
+    // Avisos flotantes ("+1 VIDA")
+    for (const a of avisos) {
+      ctx.globalAlpha = Math.min(1, a.tiempo / 20);
+      ctx.fillStyle = a.color;
+      ctx.font = 'bold 26px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(a.texto, a.x, a.y);
+      ctx.globalAlpha = 1;
+    }
 
     // Mensajes
     ctx.textAlign = 'center';

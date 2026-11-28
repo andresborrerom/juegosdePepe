@@ -51,6 +51,8 @@ Abre la misma dirección en el navegador, o haz doble clic en el archivo
   orilla = sale inclinado), según **hacia dónde se mueve la barrita** (lo
   empuja) y **cada rebote va un poquito más rápido**.
 - Si el balón se cae, pierdes una vida. Hay 3 vidas.
+- En cada país hay 2 ladrillos con un corazón y borde dorado: al romperlos
+  ganas una vida (idea de Pepe).
 
 Controles:
 - **PC:** ratón o flechas para mover, clic o espacio para lanzar.
