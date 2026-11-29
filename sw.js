@@ -1,6 +1,6 @@
 // Service worker: guarda una copia de los juegos para jugar sin internet.
 // Cuando cambiamos algo, subimos el número de VERSION para que se actualice.
-const VERSION = 'juegos-locos-v31';
+const VERSION = 'juegos-locos-v32';
 const ARCHIVOS = [
   './',
   './index.html',
