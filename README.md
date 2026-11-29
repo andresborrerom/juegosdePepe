@@ -184,7 +184,11 @@ lista de PLATOS.
 - Las bombas son escudos del Madrid (blancos, con corona). Si atrapas uno,
   ¡BOOM!: tus puntos y tu nivel vuelven a cero y la pantalla se limpia para
   empezar de nuevo.
-- El escudo 🛡 cae de vez en cuando y te protege de una bomba.
+- El escudo azul cae de vez en cuando y te protege de una bomba.
+- Al subir de nivel, Ronaldinho, Messi y Neymar salen a celebrar con la
+  camiseta del Barça. Si ponen una foto llamada `celebracion.jpg` en la
+  carpeta `calcetin-navideno/`, el juego muestra esa foto en vez de los
+  muñequitos.
 - Se guarda el récord en el dispositivo.
 
 Controles:

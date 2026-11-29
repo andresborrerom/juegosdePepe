@@ -107,7 +107,7 @@
   for (let i = 0; i < 70; i++) copos.push({ x: Math.random() * ANCHO, y: Math.random() * ALTO, r: 1 + Math.random() * 2.5, v: 0.3 + Math.random() * 0.8, w: Math.random() * Math.PI * 2 });
 
   function reiniciarJuego() {
-    cosas = []; particulas = []; avisos = []; popos = [];
+    cosas = []; particulas = []; avisos = []; popos = []; celebracion.tiempo = 0;
     puntos = 0; nivel = 1; atrapados = 0; explosiones = 0;
     contadorCosas = 60;
     calcetin.escudo = false;
@@ -122,6 +122,15 @@
 
   // Emojis de popó que salen volando cuando explota un escudo del Madrid
   let popos = [];
+  // La celebración de Ronaldinho, Messi y Neymar al subir de nivel
+  let celebracion = { tiempo: 0 };
+  const DURACION_CELEBRACION = 170;
+  // Si en esta carpeta hay una foto llamada celebracion.jpg, se muestra esa foto
+  // en vez de los muñequitos. (Pepe y Andrés la ponen cuando tengan una.)
+  const fotoCelebracion = new Image();
+  let hayFoto = false;
+  fotoCelebracion.onload = () => { hayFoto = true; };
+  fotoCelebracion.src = 'celebracion.jpg';
   function lloverPopo(x, y) {
     for (let i = 0; i < 8; i++) {
       const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2, v = 4 + Math.random() * 5;
@@ -189,6 +198,8 @@
         nivel = nuevoNivel;
         mostrarAviso('¡NIVEL ' + nivel + '! Todo cae más rápido', ANCHO / 2, 300, '#8ce99a', true);
         explotar(ANCHO / 2, 300, '#8ce99a', 30);
+        celebracion.tiempo = DURACION_CELEBRACION;
+        for (let i = 0; i < 40; i++) explotar(100 + Math.random() * 400, 520, ['#a50044', '#004d98', '#ffd43b'][i % 3], 1);
       }
       if (puntos > record) { record = puntos; try { localStorage.setItem('calcetin-record', String(record)); } catch (e) {} }
     } else if (cosa.tipo === 'estrella') {
@@ -225,6 +236,7 @@
     particulas = particulas.filter(p => p.tiempo > 0);
     for (const p of popos) { p.x += p.vx; p.y += p.vy; p.vy += 0.25; p.giro += p.velGiro; p.tiempo--; }
     popos = popos.filter(p => p.tiempo > 0);
+    if (celebracion.tiempo > 0) celebracion.tiempo--;
     if (calcetin.sacudida > 0) calcetin.sacudida--;
     if (estado !== 'jugando') return;
 
@@ -302,6 +314,9 @@
     // Calcetín
     const sacudidaX = calcetin.sacudida > 0 ? (Math.random() - 0.5) * calcetin.sacudida * 0.6 : 0;
     dibujarCalcetin(calcetin.x + sacudidaX, calcetin.y);
+
+    // ¡Celebración!
+    if (celebracion.tiempo > 0) dibujarCelebracion();
 
     // Partículas
     for (const p of particulas) {
@@ -418,6 +433,114 @@
     const parpadeo = Math.floor(cuadros / 4) % 2;
     ctx.fillStyle = parpadeo ? '#ff6b6b' : '#ffa94d';
     ctx.beginPath(); ctx.arc(18, -30, 4 + parpadeo, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // Ronaldinho, Messi y Neymar celebrando con la camiseta del Barça
+  const CRACKS = [
+    { nombre: 'RONALDINHO', numero: '10', pelo: 'largo',  piel: '#8d5524', x: 130 },
+    { nombre: 'MESSI',      numero: '10', pelo: 'barba',  piel: '#f1c27d', x: 300 },
+    { nombre: 'NEYMAR',     numero: '11', pelo: 'cresta', piel: '#c68642', x: 470 }
+  ];
+
+  function dibujarCelebracion() {
+    const t = DURACION_CELEBRACION - celebracion.tiempo;
+    // Entran desde abajo y al final se van
+    const entrada = Math.min(1, t / 25);
+    const salida = Math.min(1, celebracion.tiempo / 25);
+    const subida = (1 - Math.min(entrada, salida)) * 160;
+    ctx.save();
+    ctx.globalAlpha = Math.min(entrada, salida);
+    if (hayFoto) {
+      // La foto real, con marco dorado, que se balancea un poquito
+      const anchoFoto = 420, altoFoto = anchoFoto * fotoCelebracion.height / fotoCelebracion.width;
+      ctx.save();
+      ctx.translate(ANCHO / 2, ALTO - 300 + subida);
+      ctx.rotate(Math.sin(t / 10) * 0.03);
+      ctx.fillStyle = '#ffd43b';
+      ctx.fillRect(-anchoFoto / 2 - 10, -altoFoto / 2 - 10, anchoFoto + 20, altoFoto + 20);
+      ctx.drawImage(fotoCelebracion, -anchoFoto / 2, -altoFoto / 2, anchoFoto, altoFoto);
+      ctx.restore();
+    } else {
+      CRACKS.forEach((c, i) => {
+        const salto = Math.abs(Math.sin(t / 9 + i * 1.1)) * 26;   // cada uno salta a su ritmo
+        dibujarCrack(c, c.x, ALTO - 180 - salto + subida, t, i);
+      });
+    }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffd43b';
+    ctx.font = 'bold 30px system-ui, sans-serif';
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+    const grito = ['¡VISCA EL BARÇA!', '¡GOLAZO, PEPE!', '¡OLÉ, OLÉ!'][nivel % 3];
+    ctx.strokeText(grito, ANCHO / 2, ALTO - 330 + subida);
+    ctx.fillText(grito, ANCHO / 2, ALTO - 330 + subida);
+    ctx.restore();
+  }
+
+  function dibujarCrack(c, x, y, t, i) {
+    const brazos = Math.sin(t / 6 + i) * 0.5;   // los brazos se mueven
+    ctx.save();
+    ctx.translate(x, y);
+    // Sombra
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath(); ctx.ellipse(0, 72, 30, 8, 0, 0, Math.PI * 2); ctx.fill();
+    // Piernas con pantaloneta azul
+    ctx.fillStyle = '#004d98';
+    ctx.fillRect(-18, 30, 36, 18);
+    ctx.fillStyle = c.piel;
+    ctx.fillRect(-15, 46, 11, 20); ctx.fillRect(4, 46, 11, 20);
+    ctx.fillStyle = '#111';
+    ctx.fillRect(-17, 64, 14, 7); ctx.fillRect(3, 64, 14, 7);
+    // Camiseta blaugrana
+    ctx.save();
+    ctx.beginPath(); ctx.moveTo(-24, -14); ctx.lineTo(24, -14); ctx.lineTo(22, 34); ctx.lineTo(-22, 34); ctx.closePath(); ctx.clip();
+    const colores = ['#a50044', '#004d98'];
+    for (let k = 0; k < 6; k++) { ctx.fillStyle = colores[k % 2]; ctx.fillRect(-24 + k * 8, -14, 9, 50); }
+    ctx.restore();
+    ctx.fillStyle = '#ffd43b';
+    ctx.font = 'bold 16px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(c.numero, 0, 10);
+    // Brazos levantados celebrando
+    ctx.strokeStyle = c.piel; ctx.lineWidth = 8; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-22, -8); ctx.lineTo(-38, -34 + brazos * 10); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(22, -8); ctx.lineTo(38, -34 - brazos * 10); ctx.stroke();
+    // Cabeza
+    ctx.fillStyle = c.piel;
+    ctx.beginPath(); ctx.arc(0, -34, 20, 0, Math.PI * 2); ctx.fill();
+    // Pelo según el crack
+    ctx.fillStyle = '#1a1a1a';
+    if (c.pelo === 'largo') {
+      // Ronaldinho: pelo largo con cinta
+      ctx.beginPath(); ctx.arc(0, -38, 22, Math.PI, Math.PI * 2); ctx.fill();
+      ctx.fillRect(-22, -38, 8, 26); ctx.fillRect(14, -38, 8, 26);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(-21, -46, 42, 6);
+    } else if (c.pelo === 'barba') {
+      // Messi: pelo corto y barba
+      ctx.beginPath(); ctx.arc(0, -38, 21, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
+      ctx.fillStyle = '#4a2f1a';
+      ctx.beginPath(); ctx.arc(0, -26, 18, 0.15, Math.PI - 0.15); ctx.fill();
+      ctx.fillStyle = c.piel;
+      ctx.beginPath(); ctx.ellipse(0, -28, 10, 6, 0, 0, Math.PI * 2); ctx.fill();
+    } else {
+      // Neymar: cresta rubia
+      ctx.fillStyle = '#e5c04b';
+      ctx.beginPath(); ctx.moveTo(-14, -48); ctx.lineTo(-6, -66); ctx.lineTo(0, -52); ctx.lineTo(6, -68); ctx.lineTo(14, -48); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, -40, 20, Math.PI * 1.1, Math.PI * 1.9); ctx.fill();
+    }
+    // Cara feliz
+    ctx.fillStyle = '#222';
+    ctx.beginPath(); ctx.arc(-7, -36, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(7, -36, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#222'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(0, -30, 9, 0.15, Math.PI - 0.15); ctx.stroke();
+    if (c.pelo === 'largo') { ctx.fillStyle = '#fff'; ctx.fillRect(-7, -25, 14, 4); } // la sonrisa gigante de Ronaldinho
+    // Nombre
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+    ctx.strokeText(c.nombre, 0, 88);
+    ctx.fillText(c.nombre, 0, 88);
     ctx.restore();
   }
 
