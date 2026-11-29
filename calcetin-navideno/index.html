@@ -455,7 +455,7 @@
       // La foto real, con marco dorado, que se balancea un poquito
       const anchoFoto = 420, altoFoto = anchoFoto * fotoCelebracion.height / fotoCelebracion.width;
       ctx.save();
-      ctx.translate(ANCHO / 2, ALTO - 300 + subida);
+      ctx.translate(ANCHO / 2, ALTO - 330 + subida);
       ctx.rotate(Math.sin(t / 10) * 0.03);
       ctx.fillStyle = '#ffd43b';
       ctx.fillRect(-anchoFoto / 2 - 10, -altoFoto / 2 - 10, anchoFoto + 20, altoFoto + 20);
@@ -464,7 +464,7 @@
     } else {
       CRACKS.forEach((c, i) => {
         const salto = Math.abs(Math.sin(t / 9 + i * 1.1)) * 26;   // cada uno salta a su ritmo
-        dibujarCrack(c, c.x, ALTO - 180 - salto + subida, t, i);
+        dibujarCrack(c, c.x, ALTO - 240 - salto + subida, t, i);
       });
     }
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -472,8 +472,8 @@
     ctx.font = 'bold 30px system-ui, sans-serif';
     ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.6)';
     const grito = ['¡VISCA EL BARÇA!', '¡GOLAZO, PEPE!', '¡OLÉ, OLÉ!'][nivel % 3];
-    ctx.strokeText(grito, ANCHO / 2, ALTO - 330 + subida);
-    ctx.fillText(grito, ANCHO / 2, ALTO - 330 + subida);
+    ctx.strokeText(grito, ANCHO / 2, ALTO - 380 + subida);
+    ctx.fillText(grito, ANCHO / 2, ALTO - 380 + subida);
     ctx.restore();
   }
 
