@@ -71,13 +71,25 @@
   const PAUSA_LLORANDO = 110;             // cuadros que llora cuando llega a un peligro
   const PROBABILIDAD_BIBERON = 0.004;     // probabilidad por cuadro de que aparezca un biberón (da una vida)
 
-  // Los peligros de la casa, pegados a las paredes
+  // Los peligros de la casa, pegados a las paredes.
+  // "desde" dice cuántos rescates hacen falta para que ese peligro aparezca:
+  // el juego empieza con 4 y cada pocos rescates se despierta uno nuevo.
+  const RESCATES_POR_PELIGRO_NUEVO = 3;
   const PELIGROS = [
-    { nombre: 'la ventana',  icono: '🪟', x: ANCHO / 2, y: 150 },
-    { nombre: 'el enchufe',  icono: '🔌', x: 50,  y: 450 },
-    { nombre: 'la estufa',   icono: '🔥', x: ANCHO - 50, y: 450 },
-    { nombre: 'la escalera', icono: '🪜', x: ANCHO / 2, y: ALTO - 50 }
+    { nombre: 'la ventana',           icono: '🪟', x: ANCHO / 2, y: 150,        desde: 0 },
+    { nombre: 'el enchufe',           icono: '🔌', x: 50,  y: 450,              desde: 0 },
+    { nombre: 'la estufa',            icono: '🔥', x: ANCHO - 50, y: 450,       desde: 0 },
+    { nombre: 'la escalera',          icono: '🪜', x: ANCHO / 2, y: ALTO - 50,  desde: 0 },
+    { nombre: 'la puerta de la calle', icono: '🚪', x: 80,  y: 170,             desde: RESCATES_POR_PELIGRO_NUEVO * 1 },
+    { nombre: 'el perro',             icono: '🐕', x: ANCHO - 80, y: ALTO - 70, desde: RESCATES_POR_PELIGRO_NUEVO * 2 },
+    { nombre: 'las tijeras',          icono: '✂️', x: ANCHO - 80, y: 170,       desde: RESCATES_POR_PELIGRO_NUEVO * 3 },
+    { nombre: 'la bañera',            icono: '🛁', x: 80,  y: ALTO - 70,        desde: RESCATES_POR_PELIGRO_NUEVO * 4 }
   ];
+
+  // Los peligros que ya están "despiertos" según los rescates que llevamos
+  function peligrosActivos() {
+    return PELIGROS.filter(p => p.desde <= rescates);
+  }
 
   // La alfombra, donde el bebé está a salvo
   const ALFOMBRA = { x: ANCHO / 2, y: ALTO / 2, ancho: 220, alto: 160 };
@@ -133,14 +145,16 @@
   function elegirPeligro() {
     if (Math.random() < PROBABILIDAD_HUIR_DEL_NINERO) {
       // El bebé es astuto: se va hacia el peligro que queda más lejos del niñero
-      let masLejos = PELIGROS[0], distanciaMayor = -1;
-      for (const p of PELIGROS) {
+      const activos = peligrosActivos();
+      let masLejos = activos[0], distanciaMayor = -1;
+      for (const p of activos) {
         const d = Math.hypot(p.x - ninero.x, p.y - ninero.y);
         if (d > distanciaMayor) { distanciaMayor = d; masLejos = p; }
       }
       bebe.objetivo = masLejos;
     } else {
-      bebe.objetivo = PELIGROS[Math.floor(Math.random() * PELIGROS.length)];
+      const activos = peligrosActivos();
+      bebe.objetivo = activos[Math.floor(Math.random() * activos.length)];
     }
     bebe.estado = 'gateando';
   }
@@ -236,6 +250,9 @@
       bebe.velocidad = Math.min(bebe.velocidad + VELOCIDAD_EXTRA_POR_RESCATE, VELOCIDAD_MAXIMA_BEBE);
       mostrarAviso('¡Salvado! +1', bebe.x, bebe.y - 40, '#2b8a3e');
       llevarBebeALaAlfombra();
+      // ¿Se despertó un peligro nuevo?
+      const nuevo = PELIGROS.find(p => p.desde === rescates);
+      if (nuevo) mostrarAviso('¡Cuidado con ' + nuevo.nombre + '! ' + nuevo.icono, nuevo.x, nuevo.y - 50, '#c92a2a');
     }
 
     // Biberones: aparecen de vez en cuando y dan una vida
@@ -286,7 +303,7 @@
     ctx.font = '44px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    for (const p of PELIGROS) {
+    for (const p of peligrosActivos()) {
       // Un círculo rojo de advertencia que late cuando el bebé va hacia él
       if (bebe.objetivo === p && bebe.estado === 'gateando') {
         const latido = 1 + Math.sin(cuadros / 6) * 0.15;
@@ -335,6 +352,7 @@
         ctx.fillText('Corre y tócalo para llevarlo a la alfombra.', ANCHO / 2, ALTO / 2 + 5);
         ctx.fillText('Si llega a un peligro, llora y pierdes un ❤.', ANCHO / 2, ALTO / 2 + 40);
         ctx.fillText('Los 🍼 dan una vida extra.', ANCHO / 2, ALTO / 2 + 75);
+        ctx.fillText('Cada ' + RESCATES_POR_PELIGRO_NUEVO + ' rescates aparece un peligro nuevo...', ANCHO / 2, ALTO / 2 + 110);
       } else {
         ctx.fillText('El bebé lloró demasiado...', ANCHO / 2, ALTO / 2 - 30);
         ctx.font = 'bold 30px system-ui, sans-serif';
@@ -342,7 +360,7 @@
       }
       ctx.fillStyle = '#c9d4ff';
       ctx.font = '22px system-ui, sans-serif';
-      ctx.fillText(estado === 'inicio' ? 'Toca o haz clic para empezar' : 'Toca o haz clic para jugar otra vez', ANCHO / 2, ALTO / 2 + 130);
+      ctx.fillText(estado === 'inicio' ? 'Toca o haz clic para empezar' : 'Toca o haz clic para jugar otra vez', ANCHO / 2, ALTO / 2 + 160);
     }
   }
 

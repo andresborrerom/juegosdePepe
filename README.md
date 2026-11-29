@@ -70,8 +70,10 @@ las vidas y el número de filas.
 
 ## Cuida al Bebé (idea de Pepe)
 
-- Eres el niñero. El bebé gatea desde la alfombra hacia uno de los cuatro
-  peligros de la casa: la ventana, el enchufe, la estufa o la escalera.
+- Eres el niñero. El bebé gatea desde la alfombra hacia uno de los peligros de
+  la casa. Se empieza con 4 (la ventana, el enchufe, la estufa y la escalera) y
+  cada 3 rescates se despierta uno nuevo: la puerta de la calle, el perro, las
+  tijeras y la bañera. En total son 8.
 - Corre hasta el bebé y tócalo para llevarlo de vuelta a la alfombra. Cada
   rescate vale 1 punto y el bebé gatea un poquito más rápido la próxima vez.
 - El rescate solo cuenta cuando el bebé ya salió de la alfombra, y el bebé casi
