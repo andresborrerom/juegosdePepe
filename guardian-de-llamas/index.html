@@ -32,7 +32,7 @@
 
   <script>
   // =====================================================================
-  //  GUARDIÁN DE LLAMAS - versión 1
+  //  GUARDIÁN DE LLAMAS - versión 3 (mapa grande, laguna y peces gigantes)
   //  Idea de Pepe. Hecho por Pepe, Andrés y Claude.
   //
   //  Tienes 3 llamas en un corral. Hay que darles pasto para que no pasen
@@ -60,8 +60,11 @@
   ajustarTamano();
 
   // --- Configuración del juego (¡aquí se puede jugar con los números!) -----
-  const VELOCIDAD_JUGADOR = 3.8;
-  const CUANTO_DURA_EL_HAMBRE = 2400;      // cuadros para que una llama pase de llena a vacía (60 = 1 segundo)
+  // El mapa es más grande que la pantalla: la cámara sigue al jugador.
+  const MUNDO = { ancho: 1200, alto: 1500 };
+  const camara = { x: 0, y: 0 };
+  const VELOCIDAD_JUGADOR = 4.2;
+  const CUANTO_DURA_EL_HAMBRE = 3600;      // cuadros para que una llama pase de llena a vacía (60 = 1 segundo)
   const HAMBRE_PELIGROSA = 30;             // por debajo de esto la llama pide comida
   const BANDIDOS_POR_ARMA = 4;             // cada tantos bandidos espantados, arma nueva
   const TIEMPO_ENTRE_BANDIDOS = 330;       // cuadros entre bandido y bandido al principio
@@ -82,17 +85,68 @@
     { nombre: 'Lanza-pasteles',   icono: '🎂', color: '#f783ac', velocidad: 10, cantidad: 3, radio: 15, salpica: 80 }
   ];
 
-  // El corral y la pila de pasto
-  const CORRAL = { x: ANCHO / 2, y: 430, ancho: 300, alto: 220 };
-  const PILA_PASTO = { x: 70, y: ALTO - 80 };
+  // El corral, la pila de pasto y la laguna de los peces gigantes
+  const CORRAL = { x: MUNDO.ancho / 2, y: MUNDO.alto / 2 - 60, ancho: 320, alto: 240 };
+  const PILA_PASTO = { x: 110, y: MUNDO.alto - 120 };
+  const LAGUNA = { x: MUNDO.ancho - 170, y: MUNDO.alto - 160, rx: 120, ry: 75 };
+  const DISTANCIA_PARA_PESCAR = 60;        // qué tan cerca de la orilla hay que estar
+  const ESPERA_MINIMA_PICADA = 120;        // cuadros mínimos hasta que pica un pez
+  const ESPERA_MAXIMA_PICADA = 260;
+  const TIEMPO_PARA_ATRAPAR = 55;          // cuadros que tienes para tocar cuando pica
+  const PUNTOS_POR_PEZ = 30;
+
+  // El pez gigante también se puede lanzar: es la súper arma
+  const PEZ_GIGANTE = { nombre: 'Pez gigante', icono: '🐟', color: '#4dabf7', velocidad: 8, cantidad: 1, radio: 22, salpica: 120, atraviesa: true, esPez: true };
 
   // --- Personajes y cosas -----------------------------------------------------
   const jugador = {
-    x: ANCHO / 2, y: 690,
-    objetivoX: ANCHO / 2, objetivoY: 690,
+    x: MUNDO.ancho / 2, y: MUNDO.alto / 2 + 200,
+    objetivoX: MUNDO.ancho / 2, objetivoY: MUNDO.alto / 2 + 200,
     llevaPasto: false,
+    llevaPez: false,
     enfriamiento: 0
   };
+
+  // Estado de la pesca
+  const pesca = { activa: false, espera: 0, pico: false, tiempoPico: 0, boyaX: 0, boyaY: 0 };
+
+  // Los peces que nadan en la laguna (solo decoración)
+  const pecesEnLaguna = [
+    { angulo: 0,   radio: 0.55, velocidad: 0.012, tam: 1.0 },
+    { angulo: 2.1, radio: 0.35, velocidad: -0.016, tam: 0.8 },
+    { angulo: 4.2, radio: 0.7,  velocidad: 0.009, tam: 1.2 }
+  ];
+
+  function cercaDeLaLaguna() {
+    // Distancia aproximada a la orilla de la laguna (que es un óvalo)
+    const dx = (jugador.x - LAGUNA.x) / LAGUNA.rx, dy = (jugador.y - LAGUNA.y) / LAGUNA.ry;
+    const d = Math.hypot(dx, dy); // 1 = justo en la orilla
+    return d > 0.6 && d < 1 + DISTANCIA_PARA_PESCAR / LAGUNA.rx;
+  }
+
+  function empezarPesca() {
+    pesca.activa = true;
+    pesca.pico = false;
+    pesca.espera = ESPERA_MINIMA_PICADA + Math.random() * (ESPERA_MAXIMA_PICADA - ESPERA_MINIMA_PICADA);
+    // La boya cae dentro de la laguna, del lado del jugador
+    const a = Math.atan2(jugador.y - LAGUNA.y, (jugador.x - LAGUNA.x) * (LAGUNA.ry / LAGUNA.rx));
+    pesca.boyaX = LAGUNA.x + Math.cos(a) * LAGUNA.rx * 0.5;
+    pesca.boyaY = LAGUNA.y + Math.sin(a) * LAGUNA.ry * 0.5;
+  }
+
+  function terminarPesca() {
+    pesca.activa = false;
+    pesca.pico = false;
+  }
+
+  function atraparPez() {
+    jugador.llevaPez = true;
+    puntos += PUNTOS_POR_PEZ;
+    explotar(pesca.boyaX, pesca.boyaY, '#4dabf7');
+    mostrarAviso('¡PEZ GIGANTE! +' + PUNTOS_POR_PEZ, jugador.x, jugador.y - 70, '#1971c2');
+    mostrarAviso('Tócalo para lanzarlo a los bandidos', jugador.x, jugador.y - 45, '#1971c2');
+    terminarPesca();
+  }
 
   let llamas = [];
   let bandidos = [];
@@ -126,15 +180,24 @@
     bandidos = []; proyectiles = []; particulas = []; avisos = [];
     puntos = 0; bandidosEspantados = 0; llamasAlimentadas = 0; armaActual = 0;
     contadorBandidos = TIEMPO_ENTRE_BANDIDOS;
-    jugador.x = jugador.objetivoX = ANCHO / 2;
-    jugador.y = jugador.objetivoY = 690;
+    jugador.x = jugador.objetivoX = MUNDO.ancho / 2;
+    jugador.y = jugador.objetivoY = MUNDO.alto / 2 + 200;
+    actualizarCamara();
     jugador.llevaPasto = false;
+    jugador.llevaPez = false;
+    terminarPesca();
     estado = 'jugando';
   }
 
   function mostrarAviso(texto, x, y, color) {
-    x = Math.max(140, Math.min(ANCHO - 140, x));
+    x = Math.max(140, Math.min(MUNDO.ancho - 140, x));
     avisos.push({ texto, x, y, color, tiempo: 80 });
+  }
+
+  // La cámara sigue al jugador sin salirse del mapa (la barra de arriba tapa 100 píxeles)
+  function actualizarCamara() {
+    camara.x = Math.max(0, Math.min(MUNDO.ancho - ANCHO, jugador.x - ANCHO / 2));
+    camara.y = Math.max(-100, Math.min(MUNDO.alto - ALTO, jugador.y - (ALTO + 100) / 2)); // -100 porque la barra tapa arriba
   }
 
   function llamasVivas() {
@@ -145,7 +208,7 @@
   // Mover: el jugador corre hacia el dedo o el ratón.  Disparar: toque corto o clic.
   function posicionJuego(xPantalla, yPantalla) {
     const rect = canvas.getBoundingClientRect();
-    return { x: (xPantalla - rect.left) / escala, y: (yPantalla - rect.top) / escala };
+    return { x: (xPantalla - rect.left) / escala + camara.x, y: (yPantalla - rect.top) / escala + camara.y };
   }
 
   canvas.addEventListener('mousemove', (e) => {
@@ -194,8 +257,12 @@
   // --- Disparar ---------------------------------------------------------------------
   // Apunta solo al bandido más cercano. Si no hay bandidos, lanza hacia donde tocaste.
   function disparar(xToque, yToque) {
+    // Si un pez acaba de picar, el toque sirve para atraparlo
+    if (pesca.pico) { atraparPez(); return; }
     if (jugador.enfriamiento > 0) return;
-    const arma = ARMAS[armaActual];
+    // Si llevamos un pez gigante, lo lanzamos (es la súper arma)
+    const arma = jugador.llevaPez ? PEZ_GIGANTE : ARMAS[armaActual];
+    if (jugador.llevaPez) jugador.llevaPez = false;
     let objetivo = bandidoMasCercano();
     let dx, dy;
     if (objetivo) { dx = objetivo.x - jugador.x; dy = objetivo.y - jugador.y; }
@@ -231,10 +298,10 @@
     // Entra por un borde al azar
     const lado = Math.floor(Math.random() * 4);
     let x, y;
-    if (lado === 0) { x = Math.random() * ANCHO; y = 70; }
-    else if (lado === 1) { x = ANCHO + 20; y = 150 + Math.random() * (ALTO - 250); }
-    else if (lado === 2) { x = Math.random() * ANCHO; y = ALTO + 20; }
-    else { x = -20; y = 150 + Math.random() * (ALTO - 250); }
+    if (lado === 0) { x = Math.random() * MUNDO.ancho; y = -20; }
+    else if (lado === 1) { x = MUNDO.ancho + 20; y = Math.random() * MUNDO.alto; }
+    else if (lado === 2) { x = Math.random() * MUNDO.ancho; y = MUNDO.alto + 20; }
+    else { x = -20; y = Math.random() * MUNDO.alto; }
     bandidos.push({
       x, y,
       velocidad: VELOCIDAD_BANDIDO + armaActual * VELOCIDAD_EXTRA_BANDIDO,
@@ -256,7 +323,7 @@
 
   function bordeMasCercano(b) {
     const opciones = [
-      { x: b.x, y: 20 }, { x: ANCHO + 60, y: b.y }, { x: b.x, y: ALTO + 60 }, { x: -60, y: b.y }
+      { x: b.x, y: -60 }, { x: MUNDO.ancho + 60, y: b.y }, { x: b.x, y: MUNDO.alto + 60 }, { x: -60, y: b.y }
     ];
     let mejor = opciones[0], mejorD = Infinity;
     for (const o of opciones) {
@@ -282,7 +349,7 @@
     const nuevaArma = Math.min(Math.floor(bandidosEspantados / BANDIDOS_POR_ARMA), ARMAS.length - 1);
     if (nuevaArma > armaActual) {
       armaActual = nuevaArma;
-      mostrarAviso('¡NUEVA ARMA: ' + ARMAS[armaActual].nombre.toUpperCase() + '! ' + ARMAS[armaActual].icono, ANCHO / 2, 200, '#ffcc00');
+      mostrarAviso('¡NUEVA ARMA: ' + ARMAS[armaActual].nombre.toUpperCase() + '! ' + ARMAS[armaActual].icono, jugador.x, jugador.y - 110, '#ffcc00');
     }
   }
 
@@ -318,15 +385,41 @@
     if (teclas['ArrowRight'] || teclas['d']) { jugador.x += VELOCIDAD_JUGADOR; jugador.objetivoX = jugador.x; }
     if (teclas['ArrowUp'] || teclas['w']) { jugador.y -= VELOCIDAD_JUGADOR; jugador.objetivoY = jugador.y; }
     if (teclas['ArrowDown'] || teclas['s']) { jugador.y += VELOCIDAD_JUGADOR; jugador.objetivoY = jugador.y; }
-    jugador.x = Math.max(25, Math.min(ANCHO - 25, jugador.x));
-    jugador.y = Math.max(125, Math.min(ALTO - 30, jugador.y));
+    jugador.x = Math.max(25, Math.min(MUNDO.ancho - 25, jugador.x));
+    jugador.y = Math.max(40, Math.min(MUNDO.alto - 30, jugador.y));
     if (jugador.enfriamiento > 0) jugador.enfriamiento--;
+    actualizarCamara();
 
     // Agarrar pasto de la pila
     if (!jugador.llevaPasto && Math.hypot(jugador.x - PILA_PASTO.x, jugador.y - PILA_PASTO.y) < RADIO_AGARRE + 10) {
       jugador.llevaPasto = true;
       mostrarAviso('¡Pasto!', jugador.x, jugador.y - 50, '#2b8a3e');
     }
+
+    // Pesca: si estamos quietos junto a la laguna, lanzamos la caña
+    const quieto = dist <= 2;
+    if (!jugador.llevaPez && cercaDeLaLaguna() && quieto) {
+      if (!pesca.activa) empezarPesca();
+    } else if (pesca.activa) {
+      terminarPesca();
+    }
+    if (pesca.activa) {
+      if (!pesca.pico) {
+        pesca.espera--;
+        if (pesca.espera <= 0) {
+          pesca.pico = true;
+          pesca.tiempoPico = TIEMPO_PARA_ATRAPAR;
+          mostrarAviso('¡PICÓ! ¡Toca!', pesca.boyaX, pesca.boyaY - 30, '#1971c2');
+        }
+      } else {
+        pesca.tiempoPico--;
+        if (pesca.tiempoPico <= 0) {
+          mostrarAviso('Se escapó...', pesca.boyaX, pesca.boyaY - 30, '#495057');
+          empezarPesca();
+        }
+      }
+    }
+    for (const pez of pecesEnLaguna) pez.angulo += pez.velocidad;
 
     // Llamas: hambre, alimentar, volver a casa
     for (const l of llamas) {
@@ -390,15 +483,15 @@
         const v = b.velocidad * 0.6;   // con la llama a cuestas va más lento
         b.x += vx / d * v; b.y += vy / d * v;
         b.llama.x = b.x + 18; b.llama.y = b.y + 6;
-        if (b.x < -30 || b.x > ANCHO + 30 || b.y < 95 || b.y > ALTO + 30) {
+        if (b.x < -30 || b.x > MUNDO.ancho + 30 || b.y < -30 || b.y > MUNDO.alto + 30) {
           b.llama.estado = 'perdida';
           b.llama = null;
           b.estado = 'huyendo';
-          mostrarAviso('¡Robaron una llama!', ANCHO / 2, 250, '#c92a2a');
+          mostrarAviso('¡Robaron una llama!', jugador.x, jugador.y - 90, '#c92a2a');
         }
       }
     }
-    bandidos = bandidos.filter(b => !(b.estado === 'huyendo' && (b.x < -50 || b.x > ANCHO + 50 || b.y < 40 || b.y > ALTO + 50)));
+    bandidos = bandidos.filter(b => !(b.estado === 'huyendo' && (b.x < -50 || b.x > MUNDO.ancho + 50 || b.y < -50 || b.y > MUNDO.alto + 50)));
 
     // Proyectiles
     for (const p of proyectiles) {
@@ -406,7 +499,7 @@
       for (const b of bandidos) {
         if (b.estado === 'huyendo') continue;
         if (Math.hypot(b.x - p.x, b.y - p.y) < p.arma.radio + 20) {
-          p.muerto = true;
+          if (!p.arma.atraviesa) p.muerto = true;   // el pez gigante sigue de largo
           espantarBandido(b, p.x, p.y);
           // Salpica a los bandidos cercanos
           if (p.arma.salpica > 0) {
@@ -414,10 +507,10 @@
               if (otro !== b && otro.estado !== 'huyendo' && Math.hypot(otro.x - p.x, otro.y - p.y) < p.arma.salpica) espantarBandido(otro, otro.x, otro.y);
             }
           }
-          break;
+          if (!p.arma.atraviesa) break;
         }
       }
-      if (p.x < -20 || p.x > ANCHO + 20 || p.y < 80 || p.y > ALTO + 20) p.muerto = true;
+      if (p.x < -40 || p.x > MUNDO.ancho + 40 || p.y < -40 || p.y > MUNDO.alto + 40) p.muerto = true;
     }
     proyectiles = proyectiles.filter(p => !p.muerto);
 
@@ -427,14 +520,23 @@
 
   // --- DIBUJAR ------------------------------------------------------------------------
   function dibujar() {
-    // Pasto
+    // Pasto (todo el mundo se dibuja corrido según la cámara)
     ctx.fillStyle = '#7bc47f';
     ctx.fillRect(0, 0, ANCHO, ALTO);
+    ctx.save();
+    ctx.translate(-camara.x, -camara.y);
     ctx.fillStyle = 'rgba(0,0,0,0.05)';
-    for (let i = 0; i < 40; i++) {
-      const x = (i * 97) % ANCHO, y = 120 + (i * 53) % (ALTO - 120);
+    for (let i = 0; i < 160; i++) {
+      const x = (i * 97) % MUNDO.ancho, y = (i * 53) % MUNDO.alto;
       ctx.fillRect(x, y, 14, 4);
     }
+    // Borde del mapa: una cerca de piedras
+    ctx.strokeStyle = '#8a8a7a';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(0, 0, MUNDO.ancho, MUNDO.alto);
+    ctx.fillStyle = '#6f6f60';
+    for (let i = 0; i < MUNDO.ancho; i += 40) { ctx.fillRect(i, -6, 20, 12); ctx.fillRect(i, MUNDO.alto - 6, 20, 12); }
+    for (let i = 0; i < MUNDO.alto; i += 40) { ctx.fillRect(-6, i, 12, 20); ctx.fillRect(MUNDO.ancho - 6, i, 12, 20); }
 
     // Corral (cerca de madera)
     ctx.fillStyle = 'rgba(120, 80, 30, 0.12)';
@@ -459,6 +561,9 @@
     ctx.textAlign = 'center';
     ctx.fillText('PASTO', PILA_PASTO.x, PILA_PASTO.y + 42);
 
+    // Laguna con peces gigantes
+    dibujarLaguna();
+
     // Llamas
     for (const l of llamas) {
       if (l.estado === 'perdida') continue;
@@ -471,10 +576,19 @@
     // Jugador
     dibujarJugador(jugador.x, jugador.y);
 
+    // Caña de pescar
+    if (pesca.activa) dibujarCana();
+
     // Proyectiles
     for (const p of proyectiles) {
       ctx.save();
       ctx.translate(p.x, p.y);
+      if (p.arma.esPez) {
+        ctx.rotate(Math.atan2(p.vy, p.vx));
+        dibujarPez(0, 0, 1.6, '#4dabf7');
+        ctx.restore();
+        continue;
+      }
       ctx.rotate(p.giro);
       ctx.fillStyle = p.arma.color;
       ctx.beginPath(); ctx.arc(0, 0, p.arma.radio, 0, Math.PI * 2); ctx.fill();
@@ -491,9 +605,23 @@
     }
     ctx.globalAlpha = 1;
 
+    // Avisos flotantes
+    for (const a of avisos) {
+      ctx.globalAlpha = Math.min(1, a.tiempo / 20);
+      ctx.fillStyle = a.color;
+      ctx.font = 'bold 22px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.strokeText(a.texto, a.x, a.y);
+      ctx.fillText(a.texto, a.x, a.y);
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore(); // fin del mundo: lo que sigue va fijo en la pantalla
+
     // Barra de arriba
     ctx.fillStyle = '#0b1a3a';
     ctx.fillRect(0, 0, ANCHO, 100);
+    dibujarMiniMapa();
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 22px system-ui, sans-serif';
     ctx.textAlign = 'left';
@@ -510,17 +638,6 @@
     const faltan = armaActual < ARMAS.length - 1 ? (BANDIDOS_POR_ARMA * (armaActual + 1) - bandidosEspantados) : 0;
     ctx.fillText(faltan > 0 ? 'Arma nueva en ' + faltan : '¡Arma máxima!', ANCHO - 20, 86);
 
-    // Avisos flotantes
-    for (const a of avisos) {
-      ctx.globalAlpha = Math.min(1, a.tiempo / 20);
-      ctx.fillStyle = a.color;
-      ctx.font = 'bold 22px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-      ctx.strokeText(a.texto, a.x, a.y);
-      ctx.fillText(a.texto, a.x, a.y);
-      ctx.globalAlpha = 1;
-    }
 
     // Pantallas de inicio y fin
     if (estado === 'inicio' || estado === 'perdiste') {
@@ -529,7 +646,7 @@
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffcc00';
       ctx.font = 'bold 44px system-ui, sans-serif';
-      ctx.fillText(estado === 'inicio' ? 'Guardián de Llamas' : '¡Se llevaron las llamas!', ANCHO / 2, ALTO / 2 - 120);
+      ctx.fillText(estado === 'inicio' ? 'Guardián de Llamas' : '¡Te quedaste sin llamas!', ANCHO / 2, ALTO / 2 - 120);
       ctx.fillStyle = '#ffffff';
       ctx.font = '22px system-ui, sans-serif';
       if (estado === 'inicio') {
@@ -539,9 +656,12 @@
           'Los bandidos entran por los bordes a robarlas.',
           'Toca la pantalla (o haz clic) para lanzarles cosas.',
           'Arrastra el dedo (o mueve el ratón) para correr.',
-          'Cada ' + BANDIDOS_POR_ARMA + ' bandidos espantados: ¡arma nueva!'
+          'Cada ' + BANDIDOS_POR_ARMA + ' bandidos espantados: ¡arma nueva!',
+          'Quédate quieto junto a la laguna para pescar',
+          'peces gigantes: dan puntos y se pueden lanzar.',
+          'El mapa es grande: mira el mini-mapa de arriba.'
         ];
-        lineas.forEach((t, i) => ctx.fillText(t, ANCHO / 2, ALTO / 2 - 60 + i * 34));
+        lineas.forEach((t, i) => ctx.fillText(t, ANCHO / 2, ALTO / 2 - 105 + i * 31));
       } else {
         ctx.fillText('Bandidos espantados: ' + bandidosEspantados, ANCHO / 2, ALTO / 2 - 50);
         ctx.fillText('Llamas alimentadas: ' + llamasAlimentadas, ANCHO / 2, ALTO / 2 - 15);
@@ -550,8 +670,38 @@
       }
       ctx.fillStyle = '#c9d4ff';
       ctx.font = '22px system-ui, sans-serif';
-      ctx.fillText(estado === 'inicio' ? 'Toca o haz clic para empezar' : 'Toca o haz clic para jugar otra vez', ANCHO / 2, ALTO / 2 + 170);
+      ctx.fillText(estado === 'inicio' ? 'Toca o haz clic para empezar' : 'Toca o haz clic para jugar otra vez', ANCHO / 2, ALTO / 2 + 200);
     }
+  }
+
+  // Mini mapa en el centro de la barra de arriba
+  function dibujarMiniMapa() {
+    const alto = 84, esc = alto / MUNDO.alto, ancho = MUNDO.ancho * esc;
+    const ox = ANCHO / 2 - ancho / 2, oy = 8;
+    ctx.fillStyle = '#3f7a43';
+    ctx.fillRect(ox, oy, ancho, alto);
+    ctx.fillStyle = '#8d5a2b';
+    ctx.fillRect(ox + (CORRAL.x - CORRAL.ancho / 2) * esc, oy + (CORRAL.y - CORRAL.alto / 2) * esc, CORRAL.ancho * esc, CORRAL.alto * esc);
+    ctx.fillStyle = '#3b8bd6';
+    ctx.beginPath(); ctx.ellipse(ox + LAGUNA.x * esc, oy + LAGUNA.y * esc, LAGUNA.rx * esc, LAGUNA.ry * esc, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e8cc63';
+    ctx.beginPath(); ctx.arc(ox + PILA_PASTO.x * esc, oy + PILA_PASTO.y * esc, 3, 0, Math.PI * 2); ctx.fill();
+    for (const l of llamas) {
+      if (l.estado === 'perdida') continue;
+      ctx.fillStyle = l.estado === 'secuestrada' ? '#ff6b6b' : '#f1e6cf';
+      ctx.beginPath(); ctx.arc(ox + l.x * esc, oy + l.y * esc, 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+    for (const b of bandidos) {
+      if (b.estado === 'huyendo') continue;
+      ctx.fillStyle = '#212529';
+      ctx.beginPath(); ctx.arc(ox + b.x * esc, oy + b.y * esc, 3, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#ffcc00';
+    ctx.beginPath(); ctx.arc(ox + jugador.x * esc, oy + jugador.y * esc, 3.5, 0, Math.PI * 2); ctx.fill();
+    // Lo que se ve en pantalla
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(ox + camara.x * esc, oy + (camara.y + 100) * esc, ANCHO * esc, (ALTO - 100) * esc);
   }
 
   function dibujarSombra(x, y, ancho) {
@@ -559,55 +709,200 @@
     ctx.beginPath(); ctx.ellipse(x, y, ancho, ancho * 0.35, 0, 0, Math.PI * 2); ctx.fill();
   }
 
+  // Una llama con más detalle: lana con bultitos, cuello largo, orejas de plátano,
+  // cara con ojos y hocico, patas con pezuñas, colita y su manta de colores.
   function dibujarLlama(l) {
     const x = l.x, y = l.y, m = l.mira;
-    dibujarSombra(x, y + 26, 26);
+    dibujarSombra(x, y + 30, 30);
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(m, 1);
-    // Patas
-    ctx.fillStyle = '#e9d8b4';
-    for (const px of [-14, -4, 8, 18]) ctx.fillRect(px, 8, 6, 18);
-    // Cuerpo
-    ctx.fillStyle = '#f5e9cf';
-    ctx.strokeStyle = '#cbb48a';
+    const lana = '#f1e6cf', lanaOscura = '#d8c7a4', borde = '#b8a57f';
     ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(2, 2, 26, 15, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    // Cuello y cabeza
-    ctx.beginPath(); ctx.ellipse(22, -16, 8, 20, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(26, -36, 11, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    // Orejas
-    ctx.beginPath(); ctx.ellipse(20, -46, 3, 7, -0.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(30, -46, 3, 7, 0.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    // Ojo y hocico
+    ctx.strokeStyle = borde;
+
+    // Patas (traseras más atrás, delanteras bajo el cuello) con rodilla y pezuña
+    ctx.fillStyle = lanaOscura;
+    for (const px of [-20, -10, 10, 20]) {
+      ctx.beginPath();
+      ctx.moveTo(px - 4, 6); ctx.lineTo(px + 4, 6); ctx.lineTo(px + 3, 20); ctx.lineTo(px + 4, 30); ctx.lineTo(px - 4, 30); ctx.lineTo(px - 3, 20);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#6b5b3e';
+      ctx.fillRect(px - 4, 28, 8, 4);
+      ctx.fillStyle = lanaOscura;
+    }
+
+    // Cuerpo con bultitos de lana por arriba
+    ctx.fillStyle = lana;
+    ctx.beginPath();
+    ctx.moveTo(-32, 0);
+    for (let i = 0; i < 6; i++) ctx.arc(-25 + i * 10, -8, 7, Math.PI, 0);
+    ctx.lineTo(30, 0);
+    ctx.quadraticCurveTo(32, 12, 22, 14);
+    ctx.lineTo(-24, 14);
+    ctx.quadraticCurveTo(-34, 12, -32, 0);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+
+    // Colita esponjosa
+    ctx.beginPath(); ctx.arc(-33, -4, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // Cuello largo, un poco curvo
+    ctx.beginPath();
+    ctx.moveTo(14, -4);
+    ctx.quadraticCurveTo(26, -20, 24, -44);
+    ctx.lineTo(36, -46);
+    ctx.quadraticCurveTo(40, -18, 30, 2);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+
+    // Cabeza alargada con hocico
+    ctx.beginPath();
+    ctx.moveTo(22, -46);
+    ctx.quadraticCurveTo(20, -62, 32, -62);
+    ctx.quadraticCurveTo(44, -62, 50, -54);
+    ctx.quadraticCurveTo(54, -48, 48, -44);
+    ctx.quadraticCurveTo(40, -40, 36, -42);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+
+    // Orejas de plátano
+    ctx.beginPath(); ctx.ellipse(26, -68, 3.5, 9, -0.25, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(36, -68, 3.5, 9, 0.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#e9b8b8';
+    ctx.beginPath(); ctx.ellipse(26, -67, 1.5, 5, -0.25, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(36, -67, 1.5, 5, 0.15, 0, Math.PI * 2); ctx.fill();
+
+    // Ojo con brillo, pestaña, nariz y boca
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(38, -54, 4, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#222';
-    ctx.beginPath(); ctx.arc(30, -38, 2, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#d9a5a5';
-    ctx.beginPath(); ctx.arc(36, -33, 3, 0, Math.PI * 2); ctx.fill();
-    // Manta de colores
+    ctx.beginPath(); ctx.arc(39, -54, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(40, -55, 1, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#222'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(35, -58); ctx.lineTo(33, -60); ctx.stroke();
+    ctx.fillStyle = '#b07a7a';
+    ctx.beginPath(); ctx.arc(50, -50, 1.8, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(47, -45, 3, 0.1, Math.PI - 0.6); ctx.stroke();
+
+    // Manta de colores sobre el lomo, con flecos
     ctx.fillStyle = '#e8590c';
-    ctx.fillRect(-10, -8, 18, 14);
+    ctx.fillRect(-16, -4, 24, 14);
     ctx.fillStyle = '#fcc419';
-    ctx.fillRect(-10, -3, 18, 4);
+    ctx.fillRect(-16, 0, 24, 4);
+    ctx.fillStyle = '#1971c2';
+    ctx.fillRect(-16, 6, 24, 3);
+    ctx.strokeStyle = '#e8590c'; ctx.lineWidth = 1.5;
+    for (let i = -14; i <= 6; i += 4) { ctx.beginPath(); ctx.moveTo(i, 10); ctx.lineTo(i, 15); ctx.stroke(); }
     ctx.restore();
 
     // Barra de hambre
     const ancho = 50, h = 7;
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
-    ctx.fillRect(x - ancho / 2, y - 62, ancho, h);
+    ctx.fillRect(x - ancho / 2, y - 84, ancho, h);
     ctx.fillStyle = l.hambre < HAMBRE_PELIGROSA ? '#e03131' : l.hambre < 60 ? '#fcc419' : '#51cf66';
-    ctx.fillRect(x - ancho / 2, y - 62, ancho * Math.max(0, l.hambre) / 100, h);
+    ctx.fillRect(x - ancho / 2, y - 84, ancho * Math.max(0, l.hambre) / 100, h);
+    ctx.textAlign = 'center';
     if (l.hambre < HAMBRE_PELIGROSA && Math.floor(cuadros / 20) % 2 === 0) {
       ctx.fillStyle = '#c92a2a';
       ctx.font = 'bold 14px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('¡Tengo hambre!', x, y - 70);
+      ctx.fillText('¡Tengo hambre!', x, y - 92);
     }
     if (l.estado === 'secuestrada') {
       ctx.fillStyle = '#c92a2a';
       ctx.font = 'bold 16px system-ui, sans-serif';
+      ctx.fillText('¡AUXILIO!', x, y - 94);
+    }
+  }
+
+  function dibujarPez(x, y, tam, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(tam, tam);
+    // Cola
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(-24, -9); ctx.lineTo(-24, 9); ctx.closePath(); ctx.fill();
+    // Cuerpo
+    ctx.beginPath(); ctx.ellipse(0, 0, 16, 9, 0, 0, Math.PI * 2); ctx.fill();
+    // Panza clara y aleta
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.beginPath(); ctx.ellipse(2, 3, 11, 4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.moveTo(-2, -8); ctx.lineTo(4, -15); ctx.lineTo(7, -7); ctx.closePath(); ctx.fill();
+    // Ojo
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(9, -2, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#222';
+    ctx.beginPath(); ctx.arc(10, -2, 1.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function dibujarLaguna() {
+    // Orilla de arena, agua y brillo
+    ctx.fillStyle = '#d9c38a';
+    ctx.beginPath(); ctx.ellipse(LAGUNA.x, LAGUNA.y, LAGUNA.rx + 10, LAGUNA.ry + 8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#3b8bd6';
+    ctx.beginPath(); ctx.ellipse(LAGUNA.x, LAGUNA.y, LAGUNA.rx, LAGUNA.ry, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#5aa6e8';
+    ctx.beginPath(); ctx.ellipse(LAGUNA.x - 10, LAGUNA.y - 8, LAGUNA.rx * 0.7, LAGUNA.ry * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+    // Ondas
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 2;
+    for (let i = 0; i < 3; i++) {
+      const ox = LAGUNA.x - 40 + i * 35, oy = LAGUNA.y - 20 + ((cuadros / 2 + i * 20) % 40);
+      ctx.beginPath(); ctx.arc(ox, oy, 8, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+    }
+    // Peces gigantes nadando en círculos (se ven bajo el agua)
+    ctx.save();
+    ctx.beginPath(); ctx.ellipse(LAGUNA.x, LAGUNA.y, LAGUNA.rx, LAGUNA.ry, 0, 0, Math.PI * 2); ctx.clip();
+    ctx.globalAlpha = 0.75;
+    for (const pez of pecesEnLaguna) {
+      const px = LAGUNA.x + Math.cos(pez.angulo) * LAGUNA.rx * pez.radio;
+      const py = LAGUNA.y + Math.sin(pez.angulo) * LAGUNA.ry * pez.radio;
+      const direccion = Math.atan2(Math.cos(pez.angulo) * LAGUNA.ry * pez.radio * pez.velocidad, -Math.sin(pez.angulo) * LAGUNA.rx * pez.radio * pez.velocidad);
+      ctx.save(); ctx.translate(px, py); ctx.rotate(direccion);
+      dibujarPez(0, 0, pez.tam, '#2b6cb0');
+      ctx.restore();
+    }
+    ctx.restore();
+    // Juncos
+    ctx.strokeStyle = '#2f9e44'; ctx.lineWidth = 3;
+    for (const [jx, jy] of [[LAGUNA.x - LAGUNA.rx + 4, LAGUNA.y + 10], [LAGUNA.x + LAGUNA.rx - 6, LAGUNA.y - 12], [LAGUNA.x + 20, LAGUNA.y - LAGUNA.ry + 2]]) {
+      ctx.beginPath(); ctx.moveTo(jx, jy); ctx.lineTo(jx - 3, jy - 26); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(jx + 4, jy); ctx.lineTo(jx + 6, jy - 20); ctx.stroke();
+    }
+    ctx.fillStyle = '#5c4a12';
+    ctx.font = 'bold 14px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('LAGUNA', LAGUNA.x, LAGUNA.y + LAGUNA.ry + 24);
+  }
+
+  function dibujarCana() {
+    const manoX = jugador.x + (pesca.boyaX > jugador.x ? 18 : -18), manoY = jugador.y - 20;
+    const puntaX = manoX + (pesca.boyaX > jugador.x ? 30 : -30), puntaY = manoY - 45;
+    // Caña
+    ctx.strokeStyle = '#6b4f1d'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(manoX, manoY); ctx.lineTo(puntaX, puntaY); ctx.stroke();
+    // Hilo
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(puntaX, puntaY); ctx.quadraticCurveTo(puntaX, pesca.boyaY, pesca.boyaX, pesca.boyaY); ctx.stroke();
+    // Boya (se hunde y salpica cuando pica)
+    const hundida = pesca.pico ? Math.abs(Math.sin(cuadros / 3)) * 8 : Math.sin(cuadros / 15) * 2;
+    ctx.fillStyle = '#e03131';
+    ctx.beginPath(); ctx.arc(pesca.boyaX, pesca.boyaY + hundida, 6, Math.PI, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(pesca.boyaX, pesca.boyaY + hundida, 6, 0, Math.PI); ctx.fill();
+    if (pesca.pico) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2;
+      const r = 10 + (cuadros % 12);
+      ctx.beginPath(); ctx.ellipse(pesca.boyaX, pesca.boyaY, r, r * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
+      // Barra del tiempo que queda para atrapar
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.fillRect(pesca.boyaX - 25, pesca.boyaY - 30, 50, 6);
+      ctx.fillStyle = '#ffcc00';
+      ctx.fillRect(pesca.boyaX - 25, pesca.boyaY - 30, 50 * pesca.tiempoPico / TIEMPO_PARA_ATRAPAR, 6);
+    } else {
+      ctx.fillStyle = '#1971c2';
+      ctx.font = 'bold 13px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('¡AUXILIO!', x, y - 72);
+      ctx.fillText('pescando...', pesca.boyaX, pesca.boyaY - 16);
     }
   }
 
@@ -663,6 +958,12 @@
     ctx.beginPath(); ctx.arc(x + 8, y - 10, 3, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#222';
     ctx.beginPath(); ctx.arc(x, y - 4, 8, 0.2, Math.PI - 0.2); ctx.stroke();
+    // Si lleva un pez gigante, lo carga sobre la cabeza
+    if (jugador.llevaPez) {
+      ctx.save(); ctx.translate(x, y - 50); ctx.rotate(Math.sin(cuadros / 8) * 0.15);
+      dibujarPez(0, 0, 1.3, '#4dabf7');
+      ctx.restore();
+    }
     // Si lleva pasto, lo muestra sobre la cabeza
     if (jugador.llevaPasto) {
       ctx.fillStyle = '#e8cc63';
