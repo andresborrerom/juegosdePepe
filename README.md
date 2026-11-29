@@ -17,6 +17,7 @@ Cómo está organizado:
 | `index.html` | El menú de la app "Juegos Locos de Pepe", con una tarjeta por juego |
 | `rompe-ladrillos/` | Juego 1: el balón rebota en la barrita y rompe ladrillos |
 | `cuida-al-bebe/` | Juego 2: el bebé gatea hacia los peligros y hay que rescatarlo |
+| `guardian-de-llamas/` | Juego 3: alimenta las llamas y espanta a los bandidos con armas locas |
 | `iconos/` | El icono de la app (balón sobre franjas blaugrana) |
 | `manifest.json` y `sw.js` | Lo que hace que la web se comporte como app y funcione sin internet |
 | `.github/workflows/pages.yml` | Publica la app automáticamente cada vez que subimos cambios |
@@ -90,3 +91,27 @@ Controles:
 Los números para cambiar (velocidad del bebé, cuánto acelera, vidas, qué tan
 seguido salen biberones) están en la sección **"Configuración del juego"** de
 `cuida-al-bebe/index.html`.
+
+## Guardián de Llamas (idea de Pepe)
+
+- Tienes 3 llamas en un corral. Cada una tiene una barra de hambre que baja con
+  el tiempo. Lleva pasto de la pila (abajo a la izquierda) a la llama con hambre.
+  Si una llama se queda sin comida, se va triste.
+- Los bandidos entran por los bordes, agarran una llama y corren a llevársela.
+  Si salen de la pantalla con ella, la pierdes. Si pierdes las 3, se acaba.
+- Espántalos lanzándoles cosas: el disparo apunta solo al bandido más cercano.
+- Cada 4 bandidos espantados consigues un arma más loca, y los bandidos se
+  vuelven un poco más rápidos y numerosos:
+  1. Tomates
+  2. Globos de agua (salpican a los bandidos cercanos)
+  3. Bolas de nieve (salen de a 2)
+  4. Cañón de confeti (salen de a 3)
+  5. Lanza-pasteles (grandes, rápidos y salpican mucho)
+
+Controles:
+- **PC:** el guardián corre hacia el ratón; clic o espacio para lanzar.
+- **iPhone / iPad:** arrastra el dedo para correr; un toque corto para lanzar.
+
+Los números (velocidades, cada cuántos bandidos hay arma nueva, cuánto dura el
+hambre) están en la sección **"Configuración del juego"** de
+`guardian-de-llamas/index.html`.

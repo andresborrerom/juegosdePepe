@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="24" fill="#7bc47f"/>
+  <rect x="18" y="52" width="92" height="56" fill="none" stroke="#8d5a2b" stroke-width="6"/>
+  <!-- llama -->
+  <ellipse cx="60" cy="82" rx="22" ry="13" fill="#f5e9cf" stroke="#cbb48a" stroke-width="2"/>
+  <ellipse cx="78" cy="66" rx="7" ry="17" fill="#f5e9cf" stroke="#cbb48a" stroke-width="2"/>
+  <ellipse cx="81" cy="50" rx="10" ry="8" fill="#f5e9cf" stroke="#cbb48a" stroke-width="2"/>
+  <circle cx="85" cy="48" r="2" fill="#222"/>
+  <rect x="48" y="74" width="16" height="12" fill="#e8590c"/>
+  <rect x="48" y="78" width="16" height="4" fill="#fcc419"/>
+  <rect x="44" y="92" width="5" height="14" fill="#e9d8b4"/>
+  <rect x="54" y="92" width="5" height="14" fill="#e9d8b4"/>
+  <rect x="64" y="92" width="5" height="14" fill="#e9d8b4"/>
+  <rect x="72" y="92" width="5" height="14" fill="#e9d8b4"/>
+  <!-- tomate volando -->
+  <circle cx="30" cy="30" r="11" fill="#e03131"/>
+  <circle cx="26" cy="26" r="3" fill="rgba(255,255,255,0.5)"/>
+  <path d="M30 19 l-4 -6 M30 19 l4 -6 M30 19 l0 -7" stroke="#2b8a3e" stroke-width="2"/>
+  <!-- bandido asustado -->
+  <circle cx="98" cy="28" r="11" fill="#ffd8b1"/>
+  <rect x="84" y="14" width="28" height="4" fill="#212529"/>
+  <rect x="90" y="6" width="16" height="10" fill="#212529"/>
+  <path d="M87 30 L109 30 L98 40 Z" fill="#c92a2a"/>
+  <circle cx="94" cy="26" r="2.5" fill="#222"/>
+  <circle cx="102" cy="26" r="2.5" fill="#222"/>
+</svg>
