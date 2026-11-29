@@ -102,7 +102,7 @@ seguido salen biberones) están en la sección **"Configuración del juego"** de
 - Espántalos lanzándoles cosas: el disparo apunta solo al bandido más cercano.
 - El mapa es más grande que la pantalla: la cámara sigue al guardián y en la
   barra de arriba hay un mini-mapa con las llamas, los bandidos y la laguna.
-- En la laguna (abajo a la derecha) hay peces gigantes. Si te quedas quieto en
+- En la laguna, pegada al corral a la derecha de las llamas, hay peces gigantes. Si te quedas quieto en
   la orilla, lanzas la caña. Cuando la boya se hunde y dice "¡PICÓ!", toca
   rápido para atraparlo: da 30 puntos y lo cargas sobre la cabeza. El siguiente
   toque lo lanza como súper arma: atraviesa y espanta a todos los bandidos que
