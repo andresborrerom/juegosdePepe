@@ -94,6 +94,10 @@
   // El corral, la pila de pasto y la laguna de los peces gigantes
   const CORRAL = { x: MUNDO.ancho / 2, y: MUNDO.alto / 2 - 60, ancho: 320, alto: 240 };
   const RADIO_TOQUE_LLAMA = 55;            // qué tan cerca de la llama hay que tocar para darle comida
+  const METRO = 70;                        // un "metro" del juego son 70 píxeles (más o menos lo que mide Pepe)
+  const DISTANCIA_PARA_ALIMENTAR = 1 * METRO;   // hay que estar a 1 metro de la llama para darle comida
+  const ALCANCE_DE_LANZAMIENTO = 3 * METRO;     // los lanzamientos solo llegan a 3 metros
+  const ALCANCE_DEL_PEZ = 5 * METRO;            // el pez gigante llega más lejos
   const LAGUNA = { x: CORRAL.x + CORRAL.ancho / 2 + 200, y: CORRAL.y, rx: 150, ry: 95 };   // pegada al corral, a la derecha de las llamas
   const DISTANCIA_PARA_PESCAR = 60;        // qué tan cerca de la orilla hay que estar
   const ESPERA_MINIMA_PICADA = 120;        // cuadros mínimos hasta que pica un pez
@@ -284,17 +288,32 @@
     // Si tocaste una llama, le das comida en vez de lanzar
     if (xToque !== null) {
       const l = llamaTocada(xToque, yToque);
-      if (l) { alimentar(l); return; }
+      if (l) {
+        if (Math.hypot(l.x - jugador.x, l.y - jugador.y) <= DISTANCIA_PARA_ALIMENTAR) {
+          alimentar(l);
+        } else {
+          // Demasiado lejos: Pepe corre hacia la llama y avisa
+          jugador.objetivoX = l.x; jugador.objetivoY = l.y + 30;
+          mostrarAviso('¡Acércate a 1 metro!', l.x, l.y - 100, '#e8590c');
+        }
+        return;
+      }
     } else {
       // Con el teclado: si hay una llama al lado, la alimenta
-      const cerca = llamas.find(l => l.estado !== 'perdida' && l.estado !== 'secuestrada' && Math.hypot(l.x - jugador.x, l.y - jugador.y) < RADIO_TOQUE_LLAMA + 20);
+      const cerca = llamas.find(l => l.estado !== 'perdida' && l.estado !== 'secuestrada' && Math.hypot(l.x - jugador.x, l.y - jugador.y) <= DISTANCIA_PARA_ALIMENTAR);
       if (cerca) { alimentar(cerca); return; }
     }
     if (jugador.enfriamiento > 0) return;
     // Si llevamos un pez gigante, lo lanzamos (es la súper arma)
     const arma = jugador.llevaPez ? PEZ_GIGANTE : ARMAS[armaActual];
+    const alcance = jugador.llevaPez ? ALCANCE_DEL_PEZ : ALCANCE_DE_LANZAMIENTO;
     if (jugador.llevaPez) jugador.llevaPez = false;
+    // Solo apunta a un bandido si está dentro del alcance
     let objetivo = bandidoMasCercano();
+    if (objetivo && Math.hypot(objetivo.x - jugador.x, objetivo.y - jugador.y) > alcance) {
+      mostrarAviso('¡Muy lejos! Acércate a 3 metros', jugador.x, jugador.y - 80, '#e8590c');
+      objetivo = null;
+    }
     let dx, dy;
     if (objetivo) { dx = objetivo.x - jugador.x; dy = objetivo.y - jugador.y; }
     else if (xToque !== null) { dx = xToque - jugador.x; dy = yToque - jugador.y; }
@@ -308,7 +327,8 @@
       proyectiles.push({
         x: jugador.x, y: jugador.y - 10,
         vx: Math.cos(a) * arma.velocidad, vy: Math.sin(a) * arma.velocidad,
-        arma, giro: 0
+        arma, giro: 0,
+        recorrido: 0, alcance   // cuando recorre más que su alcance, cae
       });
     }
     jugador.enfriamiento = ENFRIAMIENTO_DISPARO;
@@ -433,7 +453,7 @@
       if (objetivo && mejorD < ALCANCE_AYUDANTE && a.enfriamiento === 0) {
         const ang = Math.atan2(objetivo.y - a.y, objetivo.x - a.x);
         const arma = ARMAS[0];
-        proyectiles.push({ x: a.x, y: a.y - 10, vx: Math.cos(ang) * arma.velocidad, vy: Math.sin(ang) * arma.velocidad, arma, giro: 0 });
+        proyectiles.push({ x: a.x, y: a.y - 10, vx: Math.cos(ang) * arma.velocidad, vy: Math.sin(ang) * arma.velocidad, arma, giro: 0, recorrido: 0, alcance: ALCANCE_AYUDANTE + 40 });
         a.enfriamiento = ENFRIAMIENTO_AYUDANTE;
       }
     }
@@ -570,6 +590,8 @@
     // Proyectiles
     for (const p of proyectiles) {
       p.x += p.vx; p.y += p.vy; p.giro += 0.3;
+      p.recorrido += Math.hypot(p.vx, p.vy);
+      if (p.recorrido > p.alcance) { p.muerto = true; explotar(p.x, p.y, p.arma.color); continue; }
       for (const b of bandidos) {
         if (b.estado === 'huyendo') continue;
         if (Math.hypot(b.x - p.x, b.y - p.y) < p.arma.radio + 20) {
@@ -639,6 +661,17 @@
 
     // Ayudantes
     for (const a of ayudantes) dibujarAyudante(a);
+
+    // Círculos de alcance: 1 metro (alimentar) y 3 metros (lanzar)
+    if (estado === 'jugando') {
+      ctx.setLineDash([6, 8]);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+      ctx.beginPath(); ctx.arc(jugador.x, jugador.y, ALCANCE_DE_LANZAMIENTO, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(43,138,62,0.45)';
+      ctx.beginPath(); ctx.arc(jugador.x, jugador.y, DISTANCIA_PARA_ALIMENTAR, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+    }
 
     // Jugador
     dibujarJugador(jugador.x, jugador.y);
@@ -723,9 +756,9 @@
       if (estado === 'inicio') {
         const lineas = [
           'Cuida tus 3 llamas del corral.',
-          'Toca una llama para darle comida.',
+          'Toca una llama para darle comida (a 1 metro).',
           'Los bandidos entran por los bordes a robarlas.',
-          'Toca la pantalla (o haz clic) para lanzarles cosas.',
+          'Toca la pantalla para lanzarles cosas (llegan a 3 m).',
           'Arrastra el dedo (o mueve el ratón) para correr.',
           'Cada ' + BANDIDOS_POR_ARMA + ' bandidos espantados: ¡arma nueva!',
           'Cada ' + BANDIDOS_POR_AYUDANTE + ' bandidos: ¡llega un ayudante!',

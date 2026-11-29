@@ -95,11 +95,15 @@ seguido salen biberones) están en la sección **"Configuración del juego"** de
 ## Guardián de Llamas (idea de Pepe)
 
 - Tienes 3 llamas en un corral. Cada una tiene una barra de hambre que baja con
-  el tiempo. Para darle comida a una llama, tócala (o haz clic sobre ella).
-  Si una llama se queda sin comida, se va triste.
+  el tiempo. Para darle comida a una llama, tócala (o haz clic sobre ella)
+  estando a 1 metro de ella. Si estás más lejos, el guardián corre hacia la
+  llama y avisa. Si una llama se queda sin comida, se va triste.
 - Los bandidos entran por los bordes, agarran una llama y corren a llevársela.
   Si salen de la pantalla con ella, la pierdes. Si pierdes las 3, se acaba.
-- Espántalos lanzándoles cosas: el disparo apunta solo al bandido más cercano.
+- Espántalos lanzándoles cosas: el disparo apunta solo al bandido más cercano,
+  pero solo alcanza 3 metros. Alrededor del guardián se ven dos círculos: el
+  pequeño verde es 1 metro (alimentar) y el grande blanco es 3 metros (lanzar).
+  Un "metro" del juego son 70 píxeles, más o menos lo que mide el guardián.
 - El mapa es más grande que la pantalla: la cámara sigue al guardián y en la
   barra de arriba hay un mini-mapa con las llamas, los bandidos y la laguna.
 - En la laguna, pegada al corral a la derecha de las llamas, hay peces gigantes. Si te quedas quieto en
