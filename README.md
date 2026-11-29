@@ -18,6 +18,7 @@ Cómo está organizado:
 | `rompe-ladrillos/` | Juego 1: el balón rebota en la barrita y rompe ladrillos |
 | `cuida-al-bebe/` | Juego 2: el bebé gatea hacia los peligros y hay que rescatarlo |
 | `guardian-de-llamas/` | Juego 3: alimenta las llamas y espanta a los bandidos con armas locas |
+| `cocina-de-pepe/` | Juego 4: cocina para los clientes y compra ingredientes nuevos |
 | `iconos/` | El icono de la app (balón sobre franjas blaugrana) |
 | `manifest.json` y `sw.js` | Lo que hace que la web se comporte como app y funcione sin internet |
 | `.github/workflows/pages.yml` | Publica la app automáticamente cada vez que subimos cambios |
@@ -142,3 +143,31 @@ Controles:
 Los números (velocidades, cada cuántos bandidos hay arma nueva, cuánto dura el
 hambre) están en la sección **"Configuración del juego"** de
 `guardian-de-llamas/index.html`.
+
+## La Cocina de Pepe (idea de Pepe)
+
+- Tienes la cocina de tu casa. Llegan clientes (hasta 3 en fila) y cada uno
+  pide un plato. Se atiende primero al de la flecha amarilla.
+- Para cocinar, toca los ingredientes del estante en el orden que muestra el
+  plato. Si tocas uno equivocado, el plato se arruina y empiezas de nuevo.
+  Al completarlo se entrega solo y el cliente paga (con propina si fuiste
+  rápido).
+- Con la plata, abre la Tienda y compra ingredientes. Cada ingrediente nuevo
+  desbloquea platos que pagan más. Se empieza con pan y mantequilla, y se
+  llega hasta la pizza de todo.
+- Cada cliente tiene una barra de paciencia. Si se acaba, se va enojado y
+  pierdes un corazón. Con 3 corazones perdidos, cierras la cocina. Los clientes
+  siguen esperando mientras tienes la tienda abierta.
+- El perro es aliado: tócalo y hace reír al cliente más impaciente, que
+  recupera toda su paciencia. Luego descansa 10 segundos.
+- Se guarda el récord de plata en el dispositivo.
+
+Controles:
+- **iPhone / iPad / PC:** todo se hace tocando o con clic.
+- **Teclado:** números 1 a 9 para los ingredientes, T abre la tienda, P manda
+  al perro, Retroceso tira el plato.
+
+Los números (paciencia, cuánto tardan los clientes, precios de ingredientes y
+platos, recetas) están en la sección **"Configuración del juego"** de
+`cocina-de-pepe/index.html`. Agregar un plato nuevo es una sola línea en la
+lista de PLATOS.

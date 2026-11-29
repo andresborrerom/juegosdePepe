@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0b1a3a">
+  <link rel="manifest" href="../manifest.json">
+  <link rel="apple-touch-icon" href="../iconos/apple-touch-icon.png">
+  <title>La Cocina de Pepe · Juegos Locos de Pepe</title>
+  <style>
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      background: #0b1a3a;
+      overflow: hidden;
+      touch-action: none;
+      -webkit-user-select: none; user-select: none;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #juego { display: block; margin: 0 auto; background: #fff4e0; touch-action: none; }
+    #volver {
+      position: fixed; top: calc(env(safe-area-inset-top) + 8px); left: 10px; z-index: 2;
+      color: #fff; text-decoration: none; background: rgba(0,0,0,0.45);
+      padding: 6px 12px; border-radius: 999px; font-size: 14px; font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <a id="volver" href="../index.html">◀ Juegos</a>
+  <canvas id="juego"></canvas>
+
+  <script>
+  // =====================================================================
+  //  LA COCINA DE PEPE - versión 1
+  //  Idea de Pepe. Hecho por Pepe, Andrés y Claude.
+  //
+  //  Tienes la cocina de tu casa. Llegan clientes y piden un plato.
+  //  Lo preparas tocando los ingredientes en el orden que muestra el pedido.
+  //  El cliente paga, y con esa plata compras ingredientes nuevos en la
+  //  tienda. Con ingredientes nuevos puedes cocinar platos que valen más.
+  //  Si un cliente espera demasiado, se va enojado y pierdes un corazón.
+  // =====================================================================
+
+  const canvas = document.getElementById('juego');
+  const ctx = canvas.getContext('2d');
+  const ANCHO = 600;
+  const ALTO = 800;
+  let escala = 1;
+
+  function ajustarTamano() {
+    escala = Math.min(window.innerWidth / ANCHO, window.innerHeight / ALTO);
+    canvas.width = ANCHO * escala * devicePixelRatio;
+    canvas.height = ALTO * escala * devicePixelRatio;
+    canvas.style.width = (ANCHO * escala) + 'px';
+    canvas.style.height = (ALTO * escala) + 'px';
+    canvas.style.marginTop = ((window.innerHeight - ALTO * escala) / 2) + 'px';
+    ctx.setTransform(escala * devicePixelRatio, 0, 0, escala * devicePixelRatio, 0, 0);
+  }
+  window.addEventListener('resize', ajustarTamano);
+  ajustarTamano();
+
+  // --- Configuración del juego (¡aquí se puede jugar con los números!) -----
+  const CORAZONES_INICIALES = 3;
+  const PLATA_INICIAL = 0;
+  const PACIENCIA_INICIAL = 1500;        // cuadros que aguanta un cliente al principio (60 = 1 segundo)
+  const PACIENCIA_MINIMA = 600;
+  const PACIENCIA_MENOS_POR_PLATO = 25;  // cada plato vendido, los clientes aguantan un poquito menos
+  const TIEMPO_ENTRE_CLIENTES = 420;     // cuadros entre cliente y cliente al principio
+  const TIEMPO_MINIMO_ENTRE_CLIENTES = 150;
+  const MAXIMO_CLIENTES = 3;
+  const PERRO_DESCANSO = 600;            // tras entretener a un cliente, el perro descansa 10 segundos
+
+  // Los ingredientes. Los que tienen precio 0 ya los tienes al empezar.
+  const INGREDIENTES = [
+    { id: 'pan',         nombre: 'Pan',         icono: '🍞', precio: 0 },
+    { id: 'mantequilla', nombre: 'Mantequilla', icono: '🧈', precio: 0 },
+    { id: 'queso',       nombre: 'Queso',       icono: '🧀', precio: 20 },
+    { id: 'huevo',       nombre: 'Huevo',       icono: '🥚', precio: 25 },
+    { id: 'arepa',       nombre: 'Arepa',       icono: '🫓', precio: 30 },
+    { id: 'tomate',      nombre: 'Tomate',      icono: '🍅', precio: 35 },
+    { id: 'salchicha',   nombre: 'Salchicha',   icono: '🌭', precio: 45 },
+    { id: 'salsa',       nombre: 'Salsa',       icono: '🥫', precio: 40 },
+    { id: 'carne',       nombre: 'Carne',       icono: '🥩', precio: 70 },
+    { id: 'masa',        nombre: 'Masa de pizza', icono: '🫙', precio: 80 }
+  ];
+
+  // Los platos: qué ingredientes llevan (en orden) y cuánto pagan los clientes.
+  const PLATOS = [
+    { nombre: 'Pan con mantequilla', icono: '🍞', precio: 6,  receta: ['pan', 'mantequilla'] },
+    { nombre: 'Queso derretido',     icono: '🧀', precio: 9,  receta: ['pan', 'queso', 'mantequilla'] },
+    { nombre: 'Huevos revueltos',    icono: '🍳', precio: 12, receta: ['mantequilla', 'huevo', 'huevo'] },
+    { nombre: 'Arepa con queso',     icono: '🫓', precio: 15, receta: ['arepa', 'queso'] },
+    { nombre: 'Arepa con huevo',     icono: '🥚', precio: 18, receta: ['arepa', 'huevo', 'queso'] },
+    { nombre: 'Perro caliente',      icono: '🌭', precio: 22, receta: ['pan', 'salchicha', 'salsa', 'queso'] },
+    { nombre: 'Hamburguesa',         icono: '🍔', precio: 30, receta: ['pan', 'carne', 'queso', 'tomate', 'pan'] },
+    { nombre: 'Pizza',               icono: '🍕', precio: 40, receta: ['masa', 'salsa', 'queso', 'tomate'] },
+    { nombre: 'Pizza de todo',       icono: '🍕', precio: 55, receta: ['masa', 'salsa', 'queso', 'salchicha', 'carne', 'tomate'] }
+  ];
+
+  const COLORES_CLIENTES = ['#e8590c', '#7048e8', '#1098ad', '#d6336c', '#2f9e44', '#f59f00'];
+
+  // --- Estado --------------------------------------------------------------------
+  let plata = PLATA_INICIAL;
+  let corazones = CORAZONES_INICIALES;
+  let platosVendidos = 0;
+  let comprados = new Set();     // ids de ingredientes que ya tienes
+  let clientes = [];             // { plato, paciencia, pacienciaMax, color, x, entretenido }
+  let plato = [];                // ingredientes que llevas puestos en el plato
+  let contadorClientes = 0;
+  let cuadros = 0;
+  let avisos = [];
+  let particulas = [];
+  let tiendaAbierta = false;
+  let estado = 'inicio';         // 'inicio', 'jugando', 'perdiste'
+  let mejorPlata = 0;
+  try { mejorPlata = Number(localStorage.getItem('cocina-mejor') || 0); } catch (e) {}
+
+  const perro = { x: 70, y: 455, descanso: 0, mira: 1 };
+
+  function reiniciarJuego() {
+    plata = PLATA_INICIAL;
+    corazones = CORAZONES_INICIALES;
+    platosVendidos = 0;
+    comprados = new Set(INGREDIENTES.filter(i => i.precio === 0).map(i => i.id));
+    clientes = [];
+    plato = [];
+    contadorClientes = 120;
+    avisos = []; particulas = [];
+    tiendaAbierta = false;
+    perro.descanso = 0;
+    estado = 'jugando';
+  }
+
+  function mostrarAviso(texto, x, y, color) {
+    x = Math.max(120, Math.min(ANCHO - 120, x));
+    avisos.push({ texto, x, y, color, tiempo: 80 });
+  }
+
+  function explotar(x, y, color) {
+    for (let i = 0; i < 12; i++) {
+      const a = Math.random() * Math.PI * 2, v = 1 + Math.random() * 3;
+      particulas.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1, color, tiempo: 25 + Math.random() * 15 });
+    }
+  }
+
+  function ingrediente(id) { return INGREDIENTES.find(i => i.id === id); }
+
+  // Platos que puedes cocinar con lo que tienes
+  function platosDisponibles() {
+    return PLATOS.filter(p => p.receta.every(id => comprados.has(id)));
+  }
+
+  // --- Clientes --------------------------------------------------------------------
+  function crearCliente() {
+    const disponibles = platosDisponibles();
+    // Los clientes prefieren los platos más caros que puedas hacer (pero piden de todo)
+    const indice = Math.min(disponibles.length - 1, Math.floor(Math.random() * Math.random() * disponibles.length + disponibles.length * 0.5 * Math.random()));
+    const platoPedido = disponibles[Math.max(0, Math.min(disponibles.length - 1, Math.floor(indice)))];
+    const paciencia = Math.max(PACIENCIA_MINIMA, PACIENCIA_INICIAL - platosVendidos * PACIENCIA_MENOS_POR_PLATO);
+    clientes.push({
+      plato: platoPedido,
+      paciencia, pacienciaMax: paciencia,
+      color: COLORES_CLIENTES[Math.floor(Math.random() * COLORES_CLIENTES.length)],
+      entretenido: false,
+      sonrisa: 1,
+      llegada: cuadros
+    });
+  }
+
+  function posicionCliente(i) {
+    return { x: 140 + i * 160, y: 215 };
+  }
+
+  // --- Cocinar -----------------------------------------------------------------------
+  function ponerIngrediente(id) {
+    if (!comprados.has(id)) return;
+    if (!clientes.length) { mostrarAviso('Espera a que llegue un cliente', ANCHO / 2, 420, '#868e96'); return; }
+    const pedido = clientes[0].plato;
+    const siguiente = pedido.receta[plato.length];
+    if (id === siguiente) {
+      plato.push(id);
+      explotar(ANCHO / 2, 470, '#51cf66');
+      if (plato.length === pedido.receta.length) entregar();
+    } else {
+      // Ingrediente equivocado: el plato se arruina y empiezas de nuevo
+      mostrarAviso('¡Uy! Eso no va. Empieza el plato otra vez', ANCHO / 2, 420, '#c92a2a');
+      explotar(ANCHO / 2, 470, '#868e96');
+      plato = [];
+    }
+  }
+
+  function entregar() {
+    const cliente = clientes.shift();
+    const pago = cliente.plato.precio + (cliente.paciencia > cliente.pacienciaMax * 0.6 ? 2 : 0); // propina si fuiste rápido
+    plata += pago;
+    platosVendidos++;
+    plato = [];
+    mostrarAviso('¡' + cliente.plato.nombre + '! +$' + pago, posicionCliente(0).x, 150, '#2b8a3e');
+    explotar(posicionCliente(0).x, 200, '#ffd43b');
+    if (plata > mejorPlata) { mejorPlata = plata; try { localStorage.setItem('cocina-mejor', String(mejorPlata)); } catch (e) {} }
+  }
+
+  function clienteSeVa(indice) {
+    const c = clientes.splice(indice, 1)[0];
+    corazones--;
+    plato = indice === 0 ? [] : plato;   // si era el que estabas atendiendo, el plato se queda sin dueño
+    mostrarAviso('Se fue enojado... -1 ❤', posicionCliente(indice).x, 150, '#c92a2a');
+    if (corazones <= 0) estado = 'perdiste';
+  }
+
+  // --- Tienda -------------------------------------------------------------------------
+  function comprar(id) {
+    const ing = ingrediente(id);
+    if (comprados.has(id)) return;
+    if (plata < ing.precio) { mostrarAviso('Te faltan $' + (ing.precio - plata), ANCHO / 2, 400, '#c92a2a'); return; }
+    const antes = platosDisponibles().length;
+    plata -= ing.precio;
+    comprados.add(id);
+    const nuevos = platosDisponibles().slice(antes);
+    mostrarAviso('¡Compraste ' + ing.nombre + '! ' + ing.icono, ANCHO / 2, 380, '#2b8a3e');
+    for (const p of nuevos) mostrarAviso('¡Nuevo plato: ' + p.nombre + ' ' + p.icono + '!', ANCHO / 2, 420, '#ffcc00');
+  }
+
+  // --- El perro aliado: entretiene al cliente más impaciente ---------------------------
+  function mandarPerro() {
+    if (perro.descanso > 0) { mostrarAviso('El perro está descansando...', perro.x, perro.y - 50, '#868e96'); return; }
+    if (!clientes.length) { mostrarAviso('¡Guau! (no hay clientes)', perro.x, perro.y - 50, '#868e96'); return; }
+    let peor = clientes[0];
+    for (const c of clientes) if (c.paciencia / c.pacienciaMax < peor.paciencia / peor.pacienciaMax) peor = c;
+    peor.paciencia = peor.pacienciaMax;
+    peor.entretenido = true;
+    perro.descanso = PERRO_DESCANSO;
+    const i = clientes.indexOf(peor);
+    mostrarAviso('¡El perro hizo reír al cliente! 🐾', posicionCliente(i).x, 150, '#2b8a3e');
+    explotar(posicionCliente(i).x, 200, '#ff8787');
+  }
+
+  // --- Zonas de la pantalla (para saber qué se tocó) ----------------------------------
+  const BOTON_TIENDA = { x: ANCHO - 110, y: 50, ancho: 100, alto: 40 };
+  const BOTON_CERRAR = { x: ANCHO - 70, y: 130, ancho: 50, alto: 40 };
+  const BOTON_TIRAR = { x: ANCHO / 2 + 110, y: 440, ancho: 90, alto: 36 };
+  const ESTANTE = { x: 20, y: 540, columnas: 5, ancho: 108, alto: 110, espacio: 4 };
+
+  function celdaEstante(i) {
+    const col = i % ESTANTE.columnas, fila = Math.floor(i / ESTANTE.columnas);
+    return { x: ESTANTE.x + col * (ESTANTE.ancho + ESTANTE.espacio), y: ESTANTE.y + fila * (ESTANTE.alto + ESTANTE.espacio), ancho: ESTANTE.ancho, alto: ESTANTE.alto };
+  }
+
+  function dentro(p, r) { return p.x >= r.x && p.x <= r.x + r.ancho && p.y >= r.y && p.y <= r.y + r.alto; }
+
+  function filaTienda(i) {
+    return { x: 40, y: 190 + i * 56, ancho: ANCHO - 80, alto: 50 };
+  }
+
+  function tocar(p) {
+    if (estado !== 'jugando') { reiniciarJuego(); return; }
+    if (tiendaAbierta) {
+      if (dentro(p, BOTON_CERRAR)) { tiendaAbierta = false; return; }
+      INGREDIENTES.forEach((ing, i) => { if (dentro(p, filaTienda(i))) comprar(ing.id); });
+      return;
+    }
+    if (dentro(p, BOTON_TIENDA)) { tiendaAbierta = true; return; }
+    if (dentro(p, BOTON_TIRAR)) { if (plato.length) { plato = []; mostrarAviso('Plato a la basura', ANCHO / 2, 420, '#868e96'); } return; }
+    if (Math.hypot(p.x - perro.x, p.y - perro.y) < 50) { mandarPerro(); return; }
+    INGREDIENTES.forEach((ing, i) => { if (dentro(p, celdaEstante(i))) ponerIngrediente(ing.id); });
+  }
+
+  function posicionJuego(xPantalla, yPantalla) {
+    const rect = canvas.getBoundingClientRect();
+    return { x: (xPantalla - rect.left) / escala, y: (yPantalla - rect.top) / escala };
+  }
+  canvas.addEventListener('mousedown', (e) => tocar(posicionJuego(e.clientX, e.clientY)));
+  canvas.addEventListener('touchstart', (e) => { e.preventDefault(); tocar(posicionJuego(e.touches[0].clientX, e.touches[0].clientY)); }, { passive: false });
+  window.addEventListener('keydown', (e) => {
+    if (estado !== 'jugando') { if (e.key === ' ' || e.key === 'Enter') reiniciarJuego(); return; }
+    const n = parseInt(e.key, 10);
+    if (n >= 1 && n <= INGREDIENTES.length && !tiendaAbierta) ponerIngrediente(INGREDIENTES[n - 1].id);
+    if (e.key === 't' || e.key === 'T') tiendaAbierta = !tiendaAbierta;
+    if (e.key === 'p' || e.key === 'P') mandarPerro();
+    if (e.key === 'Backspace') plato = [];
+  });
+
+  // --- ACTUALIZAR -------------------------------------------------------------------------
+  function actualizar() {
+    cuadros++;
+    for (const a of avisos) { a.y -= 0.7; a.tiempo--; }
+    avisos = avisos.filter(a => a.tiempo > 0);
+    for (const p of particulas) { p.x += p.vx; p.y += p.vy; p.vy += 0.1; p.tiempo--; }
+    particulas = particulas.filter(p => p.tiempo > 0);
+    if (estado !== 'jugando') return;
+    if (perro.descanso > 0) perro.descanso--;
+
+    // Llegan clientes
+    contadorClientes--;
+    if (contadorClientes <= 0 && clientes.length < MAXIMO_CLIENTES) {
+      crearCliente();
+      contadorClientes = Math.max(TIEMPO_MINIMO_ENTRE_CLIENTES, TIEMPO_ENTRE_CLIENTES - platosVendidos * 12);
+    }
+
+    // Los clientes pierden paciencia (incluso con la tienda abierta: ¡no te distraigas!)
+    for (let i = clientes.length - 1; i >= 0; i--) {
+      const c = clientes[i];
+      c.paciencia--;
+      if (c.paciencia <= 0) clienteSeVa(i);
+    }
+  }
+
+  // --- DIBUJAR -----------------------------------------------------------------------------
+  function dibujar() {
+    // Pared y piso de la cocina
+    ctx.fillStyle = '#fff4e0';
+    ctx.fillRect(0, 0, ANCHO, ALTO);
+    ctx.fillStyle = '#ffe3c2';
+    for (let y = 100; y < 340; y += 30) for (let x = (y / 30) % 2 ? 0 : 30; x < ANCHO; x += 60) ctx.fillRect(x, y, 28, 28);
+    ctx.fillStyle = '#d9b991';
+    ctx.fillRect(0, 340, ANCHO, ALTO - 340);
+    ctx.fillStyle = 'rgba(0,0,0,0.06)';
+    for (let y = 340; y < ALTO; y += 40) ctx.fillRect(0, y, ANCHO, 2);
+
+    // Mostrador
+    ctx.fillStyle = '#8d5a2b';
+    ctx.fillRect(0, 330, ANCHO, 26);
+    ctx.fillStyle = '#a8713a';
+    ctx.fillRect(0, 330, ANCHO, 8);
+
+    // Clientes
+    clientes.forEach((c, i) => dibujarCliente(c, i));
+
+    // Mesa de trabajo con el plato
+    ctx.fillStyle = '#f1f3f5';
+    dibujarRectanguloRedondo(ANCHO / 2 - 150, 380, 300, 130, 16);
+    ctx.fillStyle = '#dee2e6';
+    ctx.beginPath(); ctx.ellipse(ANCHO / 2, 470, 120, 34, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.ellipse(ANCHO / 2, 468, 100, 26, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (clientes.length) {
+      const receta = clientes[0].plato.receta;
+      ctx.font = '13px system-ui, sans-serif';
+      ctx.fillStyle = '#495057';
+      ctx.fillText('Preparando: ' + clientes[0].plato.nombre, ANCHO / 2, 398);
+      // Casillas de la receta: llenas o vacías
+      const paso = 44, inicioX = ANCHO / 2 - (receta.length - 1) * paso / 2;
+      receta.forEach((id, i) => {
+        const x = inicioX + i * paso;
+        ctx.fillStyle = i < plato.length ? '#d3f9d8' : 'rgba(0,0,0,0.06)';
+        ctx.beginPath(); ctx.arc(x, 465, 18, 0, Math.PI * 2); ctx.fill();
+        ctx.font = '26px system-ui, sans-serif';
+        ctx.globalAlpha = i < plato.length ? 1 : 0.3;
+        ctx.fillStyle = '#000';
+        ctx.fillText(ingrediente(id).icono, x, 466);
+        ctx.globalAlpha = 1;
+        if (i === plato.length) { ctx.strokeStyle = '#fab005'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, 465, 20, 0, Math.PI * 2); ctx.stroke(); }
+      });
+    } else {
+      ctx.font = '15px system-ui, sans-serif';
+      ctx.fillStyle = '#868e96';
+      ctx.fillText('Esperando clientes...', ANCHO / 2, 465);
+    }
+    // Botón de tirar el plato
+    dibujarBoton(BOTON_TIRAR, '🗑 Tirar', '#868e96');
+
+    // El perro aliado
+    dibujarPerro(perro.x, perro.y, perro.mira);
+    ctx.font = 'bold 12px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = perro.descanso > 0 ? '#868e96' : '#2b8a3e';
+    ctx.fillText(perro.descanso > 0 ? 'descansando ' + Math.ceil(perro.descanso / 60) + 's' : '¡Tócame! 🐾', perro.x, perro.y - 46);
+    if (perro.descanso > 0) {
+      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(perro.x - 25, perro.y - 40, 50, 4);
+      ctx.fillStyle = '#2b8a3e'; ctx.fillRect(perro.x - 25, perro.y - 40, 50 * (1 - perro.descanso / PERRO_DESCANSO), 4);
+    }
+
+    // Estante de ingredientes
+    INGREDIENTES.forEach((ing, i) => {
+      const c = celdaEstante(i);
+      const tiene = comprados.has(ing.id);
+      ctx.fillStyle = tiene ? '#ffffff' : 'rgba(255,255,255,0.35)';
+      dibujarRectanguloRedondo(c.x, c.y, c.ancho, c.alto, 12);
+      ctx.strokeStyle = tiene ? '#ced4da' : 'rgba(0,0,0,0.1)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); caminoRectanguloRedondo(c.x, c.y, c.ancho, c.alto, 12); ctx.stroke();
+      ctx.globalAlpha = tiene ? 1 : 0.35;
+      ctx.font = '40px system-ui, sans-serif';
+      ctx.fillStyle = '#000';
+      ctx.fillText(ing.icono, c.x + c.ancho / 2, c.y + 40);
+      ctx.globalAlpha = 1;
+      ctx.font = 'bold 13px system-ui, sans-serif';
+      ctx.fillStyle = tiene ? '#343a40' : '#868e96';
+      ctx.fillText(tiene ? ing.nombre : '🔒 $' + ing.precio, c.x + c.ancho / 2, c.y + 80);
+      ctx.font = '11px system-ui, sans-serif';
+      ctx.fillStyle = '#adb5bd';
+      ctx.fillText(String(i + 1), c.x + 12, c.y + 12);
+    });
+
+    // Partículas
+    for (const p of particulas) {
+      ctx.globalAlpha = Math.min(1, p.tiempo / 15);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x - 3, p.y - 3, 6, 6);
+    }
+    ctx.globalAlpha = 1;
+
+    // Barra de arriba
+    ctx.fillStyle = '#0b1a3a';
+    ctx.fillRect(0, 0, ANCHO, 100);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffd43b';
+    ctx.font = 'bold 26px system-ui, sans-serif';
+    ctx.fillText('$' + plata, 20, 62);
+    ctx.fillStyle = '#c9d4ff';
+    ctx.font = '15px system-ui, sans-serif';
+    ctx.fillText('Platos vendidos: ' + platosVendidos + '   Récord: $' + mejorPlata, 20, 86);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 22px system-ui, sans-serif';
+    ctx.fillText('❤'.repeat(Math.max(0, corazones)), ANCHO / 2 + 20, 62);
+    dibujarBoton(BOTON_TIENDA, '🛒 Tienda', '#2b8a3e');
+
+    // Avisos flotantes
+    for (const a of avisos) {
+      ctx.globalAlpha = Math.min(1, a.tiempo / 20);
+      ctx.fillStyle = a.color;
+      ctx.font = 'bold 20px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.strokeText(a.texto, a.x, a.y);
+      ctx.fillText(a.texto, a.x, a.y);
+      ctx.globalAlpha = 1;
+    }
+
+    if (tiendaAbierta && estado === 'jugando') dibujarTienda();
+
+    // Pantallas de inicio y fin
+    if (estado === 'inicio' || estado === 'perdiste') {
+      ctx.fillStyle = 'rgba(11, 26, 58, 0.85)';
+      ctx.fillRect(0, 0, ANCHO, ALTO);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffcc00';
+      ctx.font = 'bold 44px system-ui, sans-serif';
+      ctx.fillText(estado === 'inicio' ? '🍳 La Cocina de Pepe' : 'Cerraste la cocina', ANCHO / 2, ALTO / 2 - 150);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '21px system-ui, sans-serif';
+      if (estado === 'inicio') {
+        const lineas = [
+          'Llegan clientes a tu casa y piden un plato.',
+          'Prepáralo tocando los ingredientes del estante',
+          'en el orden que muestra el plato.',
+          'Si te equivocas, el plato se arruina.',
+          'Con la plata, compra ingredientes en la Tienda:',
+          'así puedes cocinar platos que pagan más.',
+          'Si un cliente espera demasiado, se va: -1 ❤.',
+          'Toca al perro para hacer reír al cliente',
+          'más impaciente (después descansa 10 s).'
+        ];
+        lineas.forEach((t, i) => ctx.fillText(t, ANCHO / 2, ALTO / 2 - 95 + i * 30));
+      } else {
+        ctx.fillText('Platos vendidos: ' + platosVendidos, ANCHO / 2, ALTO / 2 - 80);
+        ctx.fillText('Ingredientes comprados: ' + (comprados.size - 2), ANCHO / 2, ALTO / 2 - 45);
+        ctx.font = 'bold 34px system-ui, sans-serif';
+        ctx.fillStyle = '#ffd43b';
+        ctx.fillText('Ganaste $' + plata, ANCHO / 2, ALTO / 2 + 10);
+        ctx.font = '20px system-ui, sans-serif';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText('Récord: $' + mejorPlata, ANCHO / 2, ALTO / 2 + 50);
+      }
+      ctx.fillStyle = '#c9d4ff';
+      ctx.font = '22px system-ui, sans-serif';
+      ctx.fillText(estado === 'inicio' ? 'Toca o haz clic para abrir la cocina' : 'Toca o haz clic para abrir otra vez', ANCHO / 2, ALTO / 2 + 200);
+    }
+  }
+
+  function dibujarTienda() {
+    ctx.fillStyle = 'rgba(11, 26, 58, 0.92)';
+    ctx.fillRect(0, 100, ANCHO, ALTO - 100);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffcc00';
+    ctx.font = 'bold 30px system-ui, sans-serif';
+    ctx.fillText('🛒 Tienda de ingredientes', ANCHO / 2, 150);
+    dibujarBoton(BOTON_CERRAR, '✕', '#c92a2a');
+    INGREDIENTES.forEach((ing, i) => {
+      const f = filaTienda(i);
+      const tiene = comprados.has(ing.id);
+      const alcanza = plata >= ing.precio;
+      ctx.fillStyle = tiene ? 'rgba(43,138,62,0.35)' : alcanza ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.05)';
+      dibujarRectanguloRedondo(f.x, f.y, f.ancho, f.alto, 10);
+      ctx.textAlign = 'left';
+      ctx.font = '28px system-ui, sans-serif';
+      ctx.fillStyle = '#fff';
+      ctx.fillText(ing.icono, f.x + 14, f.y + 26);
+      ctx.font = 'bold 18px system-ui, sans-serif';
+      ctx.fillStyle = tiene ? '#8ce99a' : alcanza ? '#ffffff' : '#868e96';
+      ctx.fillText(ing.nombre, f.x + 60, f.y + 25);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = tiene ? '#8ce99a' : alcanza ? '#ffd43b' : '#868e96';
+      ctx.fillText(tiene ? '✓ ya lo tienes' : '$' + ing.precio + (alcanza ? '  COMPRAR' : ''), f.x + f.ancho - 14, f.y + 25);
+      // Qué platos desbloquea
+      const desbloquea = PLATOS.filter(p => p.receta.includes(ing.id) && !tiene).map(p => p.icono).join(' ');
+      if (desbloquea) { ctx.textAlign = 'left'; ctx.font = '12px system-ui, sans-serif'; ctx.fillStyle = '#c9d4ff'; ctx.fillText('sirve para: ' + desbloquea, f.x + 60, f.y + 42); }
+    });
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#c9d4ff';
+    ctx.font = '16px system-ui, sans-serif';
+    ctx.fillText('Tienes $' + plata + '  ·  ¡Los clientes siguen esperando mientras compras!', ANCHO / 2, ALTO - 30);
+  }
+
+  function dibujarBoton(b, texto, color) {
+    ctx.fillStyle = color;
+    dibujarRectanguloRedondo(b.x, b.y, b.ancho, b.alto, 10);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 16px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(texto, b.x + b.ancho / 2, b.y + b.alto / 2);
+  }
+
+  function dibujarCliente(c, i) {
+    const p = posicionCliente(i);
+    const x = p.x, y = p.y + Math.sin((cuadros + i * 20) / 12) * 2;
+    const fraccion = c.paciencia / c.pacienciaMax;
+    // Cuerpo
+    ctx.fillStyle = c.color;
+    ctx.beginPath(); ctx.ellipse(x, y + 60, 34, 40, 0, Math.PI, 0); ctx.fill();
+    ctx.fillRect(x - 34, y + 60, 68, 50);
+    // Cabeza
+    ctx.fillStyle = '#ffd8b1';
+    ctx.beginPath(); ctx.arc(x, y + 10, 30, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#5c3a1e';
+    ctx.beginPath(); ctx.arc(x, y + 4, 30, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
+    // Cara según la paciencia
+    ctx.fillStyle = '#222';
+    ctx.beginPath(); ctx.arc(x - 10, y + 8, 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + 10, y + 8, 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#222'; ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    if (fraccion > 0.5) ctx.arc(x, y + 16, 10, 0.2, Math.PI - 0.2);
+    else if (fraccion > 0.25) { ctx.moveTo(x - 9, y + 24); ctx.lineTo(x + 9, y + 24); }
+    else ctx.arc(x, y + 32, 10, Math.PI + 0.3, Math.PI * 2 - 0.3);
+    ctx.stroke();
+    if (fraccion <= 0.25) { // cejas enojadas
+      ctx.beginPath(); ctx.moveTo(x - 16, y - 2); ctx.lineTo(x - 5, y + 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + 16, y - 2); ctx.lineTo(x + 5, y + 2); ctx.stroke();
+    }
+    if (i === 0) { // marca de "este es el turno"
+      ctx.fillStyle = '#fab005';
+      ctx.beginPath(); ctx.moveTo(x - 10, y - 50); ctx.lineTo(x + 10, y - 50); ctx.lineTo(x, y - 38); ctx.closePath(); ctx.fill();
+    }
+    // Burbuja con el pedido
+    const bx = x, by = y - 95;
+    ctx.fillStyle = '#ffffff';
+    dibujarRectanguloRedondo(bx - 70, by - 34, 140, 62, 14);
+    ctx.beginPath(); ctx.moveTo(bx - 8, by + 28); ctx.lineTo(bx + 8, by + 28); ctx.lineTo(bx, by + 38); ctx.closePath(); ctx.fill();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '26px system-ui, sans-serif';
+    ctx.fillStyle = '#000';
+    ctx.fillText(c.plato.icono + ' ', bx - 40, by - 10);
+    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.fillStyle = '#343a40';
+    ctx.fillText(c.plato.nombre, bx + 12, by - 18);
+    ctx.fillStyle = '#2b8a3e';
+    ctx.fillText('$' + c.plato.precio, bx + 12, by - 2);
+    ctx.font = '15px system-ui, sans-serif';
+    ctx.fillStyle = '#000';
+    ctx.fillText(c.plato.receta.map(id => ingrediente(id).icono).join(''), bx, by + 16);
+    // Barra de paciencia
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.fillRect(x - 35, y + 118, 70, 7);
+    ctx.fillStyle = fraccion > 0.5 ? '#51cf66' : fraccion > 0.25 ? '#fcc419' : '#e03131';
+    ctx.fillRect(x - 35, y + 118, 70 * fraccion, 7);
+  }
+
+  function dibujarPerro(x, y, mira) {
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.beginPath(); ctx.ellipse(x, y + 22, 26, 9, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(mira, 1);
+    const pelo = '#1f1f1f', peloClaro = '#3a3a3a';
+    ctx.lineWidth = 2; ctx.strokeStyle = '#0a0a0a';
+    function lanudo(cx, cy, rx, ry, bultos) {
+      ctx.beginPath();
+      for (let i = 0; i <= bultos; i++) {
+        const a = (i / bultos) * Math.PI * 2;
+        const px = cx + Math.cos(a) * rx * 0.96, py = cy + Math.sin(a) * ry * 0.96;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.quadraticCurveTo(cx + Math.cos(a - Math.PI / bultos) * rx * 1.14, cy + Math.sin(a - Math.PI / bultos) * ry * 1.14, px, py);
+      }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    ctx.fillStyle = pelo;
+    for (const px of [-14, -5, 9, 18]) { ctx.beginPath(); ctx.ellipse(px, 14, 5, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    ctx.lineWidth = 6; ctx.strokeStyle = pelo;
+    ctx.beginPath(); ctx.moveTo(-22, -2); ctx.quadraticCurveTo(-32, -14 + Math.sin(cuadros / 3) * 5, -27, -25); ctx.stroke();
+    ctx.lineWidth = 2; ctx.strokeStyle = '#0a0a0a';
+    lanudo(0, 2, 25, 13, 16);
+    ctx.fillStyle = peloClaro;
+    ctx.beginPath(); ctx.ellipse(-4, -5, 12, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = pelo;
+    lanudo(20, -11, 14, 12, 12);
+    lanudo(9, -14, 5, 10, 8);
+    ctx.fillStyle = '#4a3b2a';
+    ctx.beginPath(); ctx.arc(23, -13, 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#111';
+    ctx.beginPath(); ctx.ellipse(34, -9, 3.5, 3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f06595';
+    ctx.beginPath(); ctx.ellipse(30, 0, 3.5, 6, 0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#2f9e44';
+    ctx.fillRect(11, -2, 11, 4);
+    ctx.fillStyle = '#51cf66';
+    ctx.fillRect(12, 4, 9, 3.5);
+    for (const [ox, oy] of [[12, 4], [12, 7.5], [21, 4], [21, 7.5]]) { ctx.beginPath(); ctx.arc(ox, oy, 2, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
+
+  function dibujarRectanguloRedondo(x, y, ancho, alto, radio) {
+    ctx.beginPath();
+    caminoRectanguloRedondo(x, y, ancho, alto, radio);
+    ctx.fill();
+  }
+  function caminoRectanguloRedondo(x, y, ancho, alto, radio) {
+    ctx.moveTo(x + radio, y);
+    ctx.lineTo(x + ancho - radio, y);
+    ctx.quadraticCurveTo(x + ancho, y, x + ancho, y + radio);
+    ctx.lineTo(x + ancho, y + alto - radio);
+    ctx.quadraticCurveTo(x + ancho, y + alto, x + ancho - radio, y + alto);
+    ctx.lineTo(x + radio, y + alto);
+    ctx.quadraticCurveTo(x, y + alto, x, y + alto - radio);
+    ctx.lineTo(x, y + radio);
+    ctx.quadraticCurveTo(x, y, x + radio, y);
+    ctx.closePath();
+  }
+
+  // --- EL BUCLE DEL JUEGO -------------------------------------------------
+  function bucle() {
+    actualizar();
+    dibujar();
+    requestAnimationFrame(bucle);
+  }
+  bucle();
+  </script>
+</body>
+</html>
