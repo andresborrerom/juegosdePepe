@@ -95,7 +95,7 @@ seguido salen biberones) están en la sección **"Configuración del juego"** de
 ## Guardián de Llamas (idea de Pepe)
 
 - Tienes 3 llamas en un corral. Cada una tiene una barra de hambre que baja con
-  el tiempo. Lleva pasto de la pila (abajo a la izquierda) a la llama con hambre.
+  el tiempo. Para darle comida a una llama, tócala (o haz clic sobre ella).
   Si una llama se queda sin comida, se va triste.
 - Los bandidos entran por los bordes, agarran una llama y corren a llevársela.
   Si salen de la pantalla con ella, la pierdes. Si pierdes las 3, se acaba.
