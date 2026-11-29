@@ -73,8 +73,12 @@ las vidas y el número de filas.
 
 - Eres el niñero. El bebé gatea desde la alfombra hacia uno de los peligros de
   la casa. Se empieza con 4 (la ventana, el enchufe, la estufa y la escalera) y
-  cada 3 rescates se despierta uno nuevo: la puerta de la calle, el perro, las
-  tijeras y la bañera. En total son 8.
+  cada 3 rescates se despierta uno nuevo: la puerta de la calle, la piscina,
+  las tijeras y la bañera. En total son 8.
+- El perro de la familia es aliado: ronda alrededor de la alfombra y, si el
+  bebé pasa cerca, va por él y lo empuja de vuelta. Es más lento que el niñero
+  y después de cada ayuda descansa 6 segundos, así que ayuda pero no hace el
+  trabajo solo.
 - Corre hasta el bebé y tócalo para llevarlo de vuelta a la alfombra. Cada
   rescate vale 1 punto y el bebé gatea un poquito más rápido la próxima vez.
 - El rescate solo cuenta cuando el bebé ya salió de la alfombra, y el bebé casi
@@ -118,7 +122,8 @@ seguido salen biberones) están en la sección **"Configuración del juego"** de
   3. Bolas de nieve (salen de a 2)
   4. Cañón de confeti (salen de a 3)
   5. Lanza-pasteles (grandes, rápidos y salpican mucho)
-- Hay un perro guardián junto al corral: cuida 10 segundos, persiguiendo y
+- Hay un perro guardián junto al corral (el perro negro de la familia, con su
+  placa verde de hueso): cuida 10 segundos, persiguiendo y
   espantando a ladridos a los bandidos que se acercan, y luego duerme otros
   10 segundos. Sobre él hay una barrita que muestra cuánto le falta.
 - Cada 15 bandidos espantados llega un ayudante (hasta 3). Persiguen a los

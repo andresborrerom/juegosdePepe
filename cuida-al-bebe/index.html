@@ -81,7 +81,7 @@
     { nombre: 'la estufa',            icono: '🔥', x: ANCHO - 50, y: 450,       desde: 0 },
     { nombre: 'la escalera',          icono: '🪜', x: ANCHO / 2, y: ALTO - 50,  desde: 0 },
     { nombre: 'la puerta de la calle', icono: '🚪', x: 80,  y: 170,             desde: RESCATES_POR_PELIGRO_NUEVO * 1 },
-    { nombre: 'el perro',             icono: '🐕', x: ANCHO - 80, y: ALTO - 70, desde: RESCATES_POR_PELIGRO_NUEVO * 2 },
+    { nombre: 'la piscina',           icono: '🏊', x: ANCHO - 80, y: ALTO - 70, desde: RESCATES_POR_PELIGRO_NUEVO * 2 },
     { nombre: 'las tijeras',          icono: '✂️', x: ANCHO - 80, y: 170,       desde: RESCATES_POR_PELIGRO_NUEVO * 3 },
     { nombre: 'la bañera',            icono: '🛁', x: 80,  y: ALTO - 70,        desde: RESCATES_POR_PELIGRO_NUEVO * 4 }
   ];
@@ -110,6 +110,16 @@
 
   let biberon = null;   // { x, y } cuando hay uno en el piso
 
+  // El perro de la familia: es aliado. Ronda alrededor de la alfombra y, si el bebé
+  // pasa cerca de él, lo empuja con el hocico de vuelta a la alfombra.
+  const RADIO_RONDA_PERRO = 175;        // qué tan lejos de la alfombra da vueltas
+  const VELOCIDAD_RONDA_PERRO = 0.012;  // qué tan rápido gira (radianes por cuadro)
+  const RADIO_AYUDA_PERRO = 48;         // qué tan cerca tiene que estar para empujarlo
+  const DISTANCIA_VE_AL_BEBE = 190;     // si el bebé pasa a esta distancia, el perro va por él
+  const VELOCIDAD_PERRO = 1.9;          // más lento que el niñero: ayuda, pero no hace el trabajo solo
+  const DESCANSO_PERRO = 360;           // tras devolver al bebé, descansa 6 segundos
+  const perro = { x: 0, y: 0, angulo: 0, mira: 1, enfriamiento: 0, persiguiendo: false };
+
   // --- Estado general -------------------------------------------------------
   let vidas = VIDAS_INICIALES;
   let rescates = 0;
@@ -131,6 +141,8 @@
     ninero.y = ninero.objetivoY = ALFOMBRA.y + 180;
     biberon = null;
     avisos = [];
+    perro.angulo = Math.PI / 2;
+    perro.enfriamiento = 0;
     estado = 'jugando';
   }
 
@@ -255,6 +267,34 @@
       if (nuevo) mostrarAviso('¡Cuidado con ' + nuevo.nombre + '! ' + nuevo.icono, nuevo.x, nuevo.y - 50, '#c92a2a');
     }
 
+    // El perro ronda la alfombra. Si ve pasar al bebé cerca (y no está descansando),
+    // va por él y lo empuja de vuelta a la alfombra. Después descansa un rato.
+    if (perro.enfriamiento > 0) perro.enfriamiento--;
+    const distanciaAlBebe = Math.hypot(bebe.x - perro.x, bebe.y - perro.y);
+    perro.persiguiendo = bebe.estado === 'gateando' && perro.enfriamiento === 0 && distanciaAlBebe < DISTANCIA_VE_AL_BEBE;
+    if (perro.persiguiendo) {
+      const px = bebe.x - perro.x, py = bebe.y - perro.y;
+      perro.x += px / distanciaAlBebe * VELOCIDAD_PERRO;
+      perro.y += py / distanciaAlBebe * VELOCIDAD_PERRO;
+      perro.mira = px > 0 ? 1 : -1;
+      // Recordamos en qué punto de la ronda quedó, para seguir desde ahí
+      perro.angulo = Math.atan2((perro.y - ALFOMBRA.y) / RADIO_RONDA_PERRO, (perro.x - ALFOMBRA.x) / (RADIO_RONDA_PERRO * 1.25));
+      if (distanciaAlBebe < RADIO_AYUDA_PERRO) {
+        mostrarAviso('¡Guau! El perro lo devolvió', perro.x, perro.y - 50, '#2b8a3e');
+        llevarBebeALaAlfombra();
+        perro.enfriamiento = DESCANSO_PERRO;
+      }
+    } else {
+      // Vuelve suavemente a su ronda alrededor de la alfombra
+      const anguloAnterior = perro.angulo;
+      perro.angulo += VELOCIDAD_RONDA_PERRO;
+      const rx = ALFOMBRA.x + Math.cos(perro.angulo) * RADIO_RONDA_PERRO * 1.25;
+      const ry = ALFOMBRA.y + Math.sin(perro.angulo) * RADIO_RONDA_PERRO;
+      perro.x += (rx - perro.x) * 0.08;
+      perro.y += (ry - perro.y) * 0.08;
+      perro.mira = Math.cos(perro.angulo) < Math.cos(anguloAnterior) ? -1 : 1;
+    }
+
     // Biberones: aparecen de vez en cuando y dan una vida
     if (!biberon && Math.random() < PROBABILIDAD_BIBERON) {
       biberon = { x: 60 + Math.random() * (ANCHO - 120), y: 220 + Math.random() * (ALTO - 320), tiempo: 420 };
@@ -321,6 +361,9 @@
       ctx.globalAlpha = 1;
     }
 
+    // El perro aliado
+    if (estado !== 'inicio') dibujarPerro(perro.x, perro.y, perro.mira);
+
     // Bebé y niñero, dibujados con formas (se ven igual en todos los aparatos)
     const meneo = bebe.estado === 'gateando' ? Math.sin(cuadros / 4) * 3 : 0; // se menea al gatear
     dibujarBebe(bebe.x, bebe.y + meneo, bebe.estado === 'llorando');
@@ -352,6 +395,7 @@
         ctx.fillText('Corre y tócalo para llevarlo a la alfombra.', ANCHO / 2, ALTO / 2 + 5);
         ctx.fillText('Si llega a un peligro, llora y pierdes un ❤.', ANCHO / 2, ALTO / 2 + 40);
         ctx.fillText('Los 🍼 dan una vida extra.', ANCHO / 2, ALTO / 2 + 75);
+        ctx.fillText('El perro es aliado: si el bebé pasa cerca, lo devuelve.', ANCHO / 2, ALTO / 2 + 145);
         ctx.fillText('Cada ' + RESCATES_POR_PELIGRO_NUEVO + ' rescates aparece un peligro nuevo...', ANCHO / 2, ALTO / 2 + 110);
       } else {
         ctx.fillText('El bebé lloró demasiado...', ANCHO / 2, ALTO / 2 - 30);
@@ -360,13 +404,56 @@
       }
       ctx.fillStyle = '#c9d4ff';
       ctx.font = '22px system-ui, sans-serif';
-      ctx.fillText(estado === 'inicio' ? 'Toca o haz clic para empezar' : 'Toca o haz clic para jugar otra vez', ANCHO / 2, ALTO / 2 + 160);
+      ctx.fillText(estado === 'inicio' ? 'Toca o haz clic para empezar' : 'Toca o haz clic para jugar otra vez', ANCHO / 2, ALTO / 2 + 195);
     }
   }
 
   function dibujarSombra(x, y, ancho) {
     ctx.fillStyle = 'rgba(0,0,0,0.18)';
     ctx.beginPath(); ctx.ellipse(x, y, ancho, ancho * 0.35, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // El perro de la familia: negro, lanudo, lengua afuera y placa verde de hueso
+  function dibujarPerro(x, y, mira) {
+    dibujarSombra(x, y + 22, 26);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(mira, 1);
+    const pelo = '#1f1f1f', peloClaro = '#3a3a3a';
+    ctx.lineWidth = 2; ctx.strokeStyle = '#0a0a0a';
+    function lanudo(cx, cy, rx, ry, bultos) {
+      ctx.beginPath();
+      for (let i = 0; i <= bultos; i++) {
+        const a = (i / bultos) * Math.PI * 2;
+        const px = cx + Math.cos(a) * rx * 0.96, py = cy + Math.sin(a) * ry * 0.96;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.quadraticCurveTo(cx + Math.cos(a - Math.PI / bultos) * rx * 1.14, cy + Math.sin(a - Math.PI / bultos) * ry * 1.14, px, py);
+      }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    ctx.fillStyle = pelo;
+    for (const px of [-14, -5, 9, 18]) { ctx.beginPath(); ctx.ellipse(px, 14, 5, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    ctx.lineWidth = 6; ctx.strokeStyle = pelo;
+    ctx.beginPath(); ctx.moveTo(-22, -2); ctx.quadraticCurveTo(-32, -14 + Math.sin(cuadros / 3) * 5, -27, -25); ctx.stroke();
+    ctx.lineWidth = 2; ctx.strokeStyle = '#0a0a0a';
+    lanudo(0, 2, 25, 13, 16);
+    ctx.fillStyle = peloClaro;
+    ctx.beginPath(); ctx.ellipse(-4, -5, 12, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = pelo;
+    lanudo(20, -11, 14, 12, 12);
+    lanudo(9, -14, 5, 10, 8);
+    ctx.fillStyle = '#4a3b2a';
+    ctx.beginPath(); ctx.arc(23, -13, 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#111';
+    ctx.beginPath(); ctx.ellipse(34, -9, 3.5, 3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f06595';
+    ctx.beginPath(); ctx.ellipse(30, 0, 3.5, 6, 0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#2f9e44';
+    ctx.fillRect(11, -2, 11, 4);
+    ctx.fillStyle = '#51cf66';
+    ctx.fillRect(12, 4, 9, 3.5);
+    for (const [ox, oy] of [[12, 4], [12, 7.5], [21, 4], [21, 7.5]]) { ctx.beginPath(); ctx.arc(ox, oy, 2, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
   }
 
   function dibujarBebe(x, y, llorando) {

@@ -858,7 +858,7 @@
       ctx.fillStyle = '#212529';
       ctx.beginPath(); ctx.arc(ox + b.x * esc, oy + b.y * esc, 3, 0, Math.PI * 2); ctx.fill();
     }
-    ctx.fillStyle = perro.despierto ? '#c08a4a' : '#7a6a55';
+    ctx.fillStyle = perro.despierto ? '#51cf66' : '#495057';
     ctx.beginPath(); ctx.arc(ox + perro.x * esc, oy + perro.y * esc, 2.5, 0, Math.PI * 2); ctx.fill();
     for (const a of ayudantes) {
       ctx.fillStyle = a.color;
@@ -1108,59 +1108,93 @@
     }
   }
 
+  // El perro guardián: negro, lanudo, con la lengua afuera y su placa verde de hueso
   function dibujarPerro() {
     const x = perro.x, y = perro.y;
-    dibujarSombra(x, y + 22, 26);
+    dibujarSombra(x, y + 24, 30);
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(perro.mira, 1);
-    const pelo = '#c08a4a', peloOscuro = '#8f6230';
-    ctx.lineWidth = 2; ctx.strokeStyle = peloOscuro;
+    const pelo = '#1f1f1f', peloClaro = '#3a3a3a', borde = '#0a0a0a';
+    ctx.lineWidth = 2; ctx.strokeStyle = borde;
+
+    // Dibuja una forma "lanuda": un óvalo con bultitos de pelo alrededor
+    function lanudo(cx, cy, rx, ry, bultos) {
+      // Mechones redondeados: puntos de control hacia afuera, puntos de paso hacia adentro
+      ctx.beginPath();
+      for (let i = 0; i <= bultos; i++) {
+        const a = (i / bultos) * Math.PI * 2;
+        const am = a + Math.PI / bultos;
+        const px = cx + Math.cos(a) * rx * 0.96, py = cy + Math.sin(a) * ry * 0.96;
+        const qx = cx + Math.cos(am) * rx * 1.14, qy = cy + Math.sin(am) * ry * 1.14;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.quadraticCurveTo(cx + Math.cos(a - Math.PI / bultos) * rx * 1.14, cy + Math.sin(a - Math.PI / bultos) * ry * 1.14, px, py);
+        if (i === bultos) break;
+      }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+
     if (perro.despierto) {
-      // Patas
-      ctx.fillStyle = peloOscuro;
-      for (const px of [-14, -6, 8, 16]) ctx.fillRect(px - 3, 8, 6, 14);
-      // Cuerpo
+      // Patas grandes y peludas
       ctx.fillStyle = pelo;
-      ctx.beginPath(); ctx.ellipse(0, 4, 24, 13, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      // Cola que se mueve
-      ctx.beginPath(); ctx.moveTo(-22, 0); ctx.quadraticCurveTo(-34, -14 + Math.sin(cuadros / 3) * 6, -28, -20 + Math.sin(cuadros / 3) * 6); ctx.lineWidth = 5; ctx.strokeStyle = pelo; ctx.stroke();
-      ctx.lineWidth = 2; ctx.strokeStyle = peloOscuro;
-      // Cabeza
+      for (const px of [-16, -6, 10, 20]) { ctx.beginPath(); ctx.ellipse(px, 16, 6, 11, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+      // Cola levantada y peluda
+      ctx.lineWidth = 7; ctx.strokeStyle = pelo;
+      ctx.beginPath(); ctx.moveTo(-24, -2); ctx.quadraticCurveTo(-36, -16 + Math.sin(cuadros / 3) * 5, -30, -28 + Math.sin(cuadros / 3) * 6); ctx.stroke();
+      ctx.lineWidth = 2; ctx.strokeStyle = borde;
+      // Cuerpo lanudo
       ctx.fillStyle = pelo;
-      ctx.beginPath(); ctx.arc(20, -10, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      // Hocico y nariz
-      ctx.fillStyle = '#e9c9a0';
-      ctx.beginPath(); ctx.ellipse(30, -6, 8, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#222';
-      ctx.beginPath(); ctx.arc(36, -8, 3, 0, Math.PI * 2); ctx.fill();
-      // Orejas caídas
-      ctx.fillStyle = peloOscuro;
-      ctx.beginPath(); ctx.ellipse(10, -12, 5, 11, 0.4, 0, Math.PI * 2); ctx.fill();
-      // Ojo
-      ctx.fillStyle = '#222';
-      ctx.beginPath(); ctx.arc(24, -13, 2.5, 0, Math.PI * 2); ctx.fill();
-      // Collar rojo
-      ctx.fillStyle = '#e03131';
-      ctx.fillRect(10, 0, 12, 4);
+      lanudo(0, 2, 28, 15, 18);
+      // Brillo del pelo
+      ctx.fillStyle = peloClaro;
+      ctx.beginPath(); ctx.ellipse(-4, -6, 14, 4, 0, 0, Math.PI * 2); ctx.fill();
+      // Cabeza lanuda con barba
+      ctx.fillStyle = pelo;
+      lanudo(22, -12, 16, 14, 14);
+      // Orejas caídas peludas
+      lanudo(10, -16, 6, 11, 8);
+      // Flequillo que tapa un poco los ojos
+      ctx.fillStyle = peloClaro;
+      ctx.beginPath(); ctx.ellipse(24, -22, 12, 4, 0.1, 0, Math.PI * 2); ctx.fill();
+      // Ojos (se ven entre el pelo)
+      ctx.fillStyle = '#4a3b2a';
+      ctx.beginPath(); ctx.arc(26, -15, 2.5, 0, Math.PI * 2); ctx.fill();
+      // Nariz
+      ctx.fillStyle = '#111';
+      ctx.beginPath(); ctx.ellipse(38, -10, 4, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.beginPath(); ctx.arc(37, -11, 1.2, 0, Math.PI * 2); ctx.fill();
+      // Lengua afuera
+      ctx.fillStyle = '#f06595';
+      ctx.beginPath(); ctx.ellipse(33, 0, 4, 7, 0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#c2255c'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(33, -4); ctx.lineTo(34, 5); ctx.stroke();
+      ctx.lineWidth = 2; ctx.strokeStyle = borde;
+      // Collar con placa verde de hueso
+      ctx.fillStyle = '#2f9e44';
+      ctx.fillRect(12, -2, 12, 4);
+      dibujarHueso(18, 7, 4, '#51cf66');
     } else {
-      // Dormido: echado, cabeza sobre las patas
+      // Dormido: echado, hecho una bola de pelo
       ctx.fillStyle = pelo;
-      ctx.beginPath(); ctx.ellipse(0, 10, 26, 11, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.arc(18, 2, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#e9c9a0';
-      ctx.beginPath(); ctx.ellipse(28, 6, 7, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#222';
-      ctx.beginPath(); ctx.arc(33, 4, 2.5, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = peloOscuro;
-      ctx.beginPath(); ctx.ellipse(8, 0, 5, 10, 0.5, 0, Math.PI * 2); ctx.fill();
+      lanudo(0, 8, 30, 14, 20);
+      lanudo(20, 0, 15, 12, 14);
+      lanudo(8, -4, 6, 10, 8);
+      ctx.fillStyle = '#111';
+      ctx.beginPath(); ctx.ellipse(36, 2, 4, 3.5, 0, 0, Math.PI * 2); ctx.fill();
       // Ojo cerrado
-      ctx.strokeStyle = '#222'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(19, -1); ctx.lineTo(25, -1); ctx.stroke();
-      ctx.fillStyle = '#e03131';
-      ctx.fillRect(8, 8, 10, 4);
+      ctx.strokeStyle = '#666'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(22, -4); ctx.lineTo(28, -4); ctx.stroke();
+      ctx.lineWidth = 2; ctx.strokeStyle = borde;
+      // Lengüita asomando
+      ctx.fillStyle = '#f06595';
+      ctx.beginPath(); ctx.ellipse(32, 9, 3, 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#2f9e44';
+      ctx.fillRect(10, 8, 10, 4);
+      dibujarHueso(15, 16, 3.5, '#51cf66');
     }
     ctx.restore();
+
     // Zzz flotando cuando duerme, y barrita de cuánto le falta
     ctx.textAlign = 'center';
     if (!perro.despierto) {
@@ -1173,12 +1207,21 @@
     }
     const total = (perro.despierto ? PERRO_SEGUNDOS_DESPIERTO : PERRO_SEGUNDOS_DORMIDO) * 60;
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
-    ctx.fillRect(x - 25, y - 40, 50, 5);
+    ctx.fillRect(x - 25, y - 44, 50, 5);
     ctx.fillStyle = perro.despierto ? '#e8590c' : '#1c7ed6';
-    ctx.fillRect(x - 25, y - 40, 50 * (1 - perro.tiempo / total), 5);
+    ctx.fillRect(x - 25, y - 44, 50 * (1 - perro.tiempo / total), 5);
     ctx.fillStyle = perro.despierto ? '#7a3b0c' : '#1c7ed6';
     ctx.font = 'bold 12px system-ui, sans-serif';
-    ctx.fillText(perro.despierto ? 'PERRO GUARDIÁN' : 'durmiendo...', x, y - 46);
+    ctx.fillText(perro.despierto ? 'PERRO GUARDIÁN' : 'durmiendo...', x, y - 50);
+  }
+
+  // Una placa con forma de hueso
+  function dibujarHueso(cx, cy, r, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(cx - r * 1.2, cy - r * 0.5, r * 2.4, r);
+    for (const [ox, oy] of [[-r * 1.2, -r * 0.5], [-r * 1.2, r * 0.5], [r * 1.2, -r * 0.5], [r * 1.2, r * 0.5]]) {
+      ctx.beginPath(); ctx.arc(cx + ox, cy + oy, r * 0.55, 0, Math.PI * 2); ctx.fill();
+    }
   }
 
   function dibujarAyudante(a) {
