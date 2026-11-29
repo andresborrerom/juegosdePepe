@@ -453,9 +453,11 @@
     ctx.globalAlpha = Math.min(entrada, salida);
     if (hayFoto) {
       // La foto real, con marco dorado, que se balancea un poquito
-      const anchoFoto = 420, altoFoto = anchoFoto * fotoCelebracion.height / fotoCelebracion.width;
+      // La foto cabe en 420 de ancho o 360 de alto, lo que sea menor
+      const proporcion = fotoCelebracion.height / fotoCelebracion.width;
+      const anchoFoto = Math.min(420, 360 / proporcion), altoFoto = anchoFoto * proporcion;
       ctx.save();
-      ctx.translate(ANCHO / 2, ALTO - 330 + subida);
+      ctx.translate(ANCHO / 2, ALTO - 370 + subida);
       ctx.rotate(Math.sin(t / 10) * 0.03);
       ctx.fillStyle = '#ffd43b';
       ctx.fillRect(-anchoFoto / 2 - 10, -altoFoto / 2 - 10, anchoFoto + 20, altoFoto + 20);
