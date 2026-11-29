@@ -114,6 +114,8 @@ seguido salen biberones) están en la sección **"Configuración del juego"** de
   3. Bolas de nieve (salen de a 2)
   4. Cañón de confeti (salen de a 3)
   5. Lanza-pasteles (grandes, rápidos y salpican mucho)
+- Cada 15 bandidos espantados llega un ayudante (hasta 3). Cada uno vigila una
+  esquina del corral y les lanza tomates solo a los bandidos que se acercan.
 
 Controles:
 - **PC:** el guardián corre hacia el ratón; clic o espacio para lanzar.

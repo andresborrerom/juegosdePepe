@@ -72,6 +72,11 @@
   const VELOCIDAD_BANDIDO = 1.5;
   const VELOCIDAD_EXTRA_BANDIDO = 0.1;     // por cada arma conseguida, los bandidos corren más
   const ENFRIAMIENTO_DISPARO = 18;         // cuadros de espera entre disparos
+  const BANDIDOS_POR_AYUDANTE = 15;        // cada tantos bandidos espantados llega un ayudante
+  const MAXIMO_AYUDANTES = 3;
+  const ALCANCE_AYUDANTE = 300;            // desde qué distancia el ayudante lanza tomates
+  const ENFRIAMIENTO_AYUDANTE = 40;        // cuadros entre tomatazos del ayudante
+  const VELOCIDAD_AYUDANTE = 3;
   const RADIO_AGARRE = 42;                 // qué tan cerca para agarrar pasto, alimentar, etc.
 
   // Las armas locas. Cada una es mejor que la anterior.
@@ -149,6 +154,7 @@
   }
 
   let llamas = [];
+  let ayudantes = [];   // amigos que llegan a ayudar: cuidan el corral y lanzan tomates solos
   let bandidos = [];
   let proyectiles = [];
   let particulas = [];
@@ -177,7 +183,7 @@
 
   function reiniciarJuego() {
     crearLlamas();
-    bandidos = []; proyectiles = []; particulas = []; avisos = [];
+    bandidos = []; ayudantes = []; proyectiles = []; particulas = []; avisos = [];
     puntos = 0; bandidosEspantados = 0; llamasAlimentadas = 0; armaActual = 0;
     contadorBandidos = TIEMPO_ENTRE_BANDIDOS;
     jugador.x = jugador.objetivoX = MUNDO.ancho / 2;
@@ -344,12 +350,55 @@
     bandidosEspantados++;
     puntos += 10;
     explotar(x, y, ARMAS[armaActual].color);
+    // ¿Llegó un ayudante?
+    if (bandidosEspantados % BANDIDOS_POR_AYUDANTE === 0 && ayudantes.length < MAXIMO_AYUDANTES) crearAyudante();
     mostrarAviso(['¡AY!', '¡SOCORRO!', '¡ME RINDO!', '¡QUÉ ASCO!'][Math.floor(Math.random() * 4)], b.x, b.y - 50, '#212529');
     // ¿Toca arma nueva?
     const nuevaArma = Math.min(Math.floor(bandidosEspantados / BANDIDOS_POR_ARMA), ARMAS.length - 1);
     if (nuevaArma > armaActual) {
       armaActual = nuevaArma;
       mostrarAviso('¡NUEVA ARMA: ' + ARMAS[armaActual].nombre.toUpperCase() + '! ' + ARMAS[armaActual].icono, jugador.x, jugador.y - 110, '#ffcc00');
+    }
+  }
+
+  // --- Ayudantes -----------------------------------------------------------------------
+  const COLORES_AYUDANTES = ['#2b8a3e', '#e8590c', '#7048e8'];
+  function crearAyudante() {
+    const n = ayudantes.length;
+    // Cada ayudante vigila una esquina del corral
+    const esquinas = [
+      { x: CORRAL.x - CORRAL.ancho / 2 - 40, y: CORRAL.y - CORRAL.alto / 2 - 40 },
+      { x: CORRAL.x + CORRAL.ancho / 2 + 40, y: CORRAL.y + CORRAL.alto / 2 + 40 },
+      { x: CORRAL.x + CORRAL.ancho / 2 + 40, y: CORRAL.y - CORRAL.alto / 2 - 40 }
+    ];
+    const casa = esquinas[n % esquinas.length];
+    ayudantes.push({ x: casa.x, y: casa.y + 200, casaX: casa.x, casaY: casa.y, color: COLORES_AYUDANTES[n % COLORES_AYUDANTES.length], enfriamiento: 0 });
+    mostrarAviso('¡LLEGÓ UN AYUDANTE! 🙌', jugador.x, jugador.y - 110, '#2b8a3e');
+  }
+
+  function actualizarAyudantes() {
+    for (const a of ayudantes) {
+      if (a.enfriamiento > 0) a.enfriamiento--;
+      // Busca el bandido más cercano a él
+      let objetivo = null, mejorD = Infinity;
+      for (const b of bandidos) {
+        if (b.estado === 'huyendo') continue;
+        const d = Math.hypot(b.x - a.x, b.y - a.y);
+        if (d < mejorD) { mejorD = d; objetivo = b; }
+      }
+      // Si hay un bandido cerca, se acerca un poco; si no, vuelve a su esquina
+      let destX = a.casaX, destY = a.casaY;
+      if (objetivo && mejorD < ALCANCE_AYUDANTE * 1.6) { destX = objetivo.x; destY = objetivo.y; }
+      const dx = destX - a.x, dy = destY - a.y, d = Math.hypot(dx, dy);
+      const pararA = objetivo && destX === objetivo.x ? ALCANCE_AYUDANTE * 0.6 : 3;
+      if (d > pararA) { a.x += dx / d * VELOCIDAD_AYUDANTE; a.y += dy / d * VELOCIDAD_AYUDANTE; }
+      // Tomatazo
+      if (objetivo && mejorD < ALCANCE_AYUDANTE && a.enfriamiento === 0) {
+        const ang = Math.atan2(objetivo.y - a.y, objetivo.x - a.x);
+        const arma = ARMAS[0];
+        proyectiles.push({ x: a.x, y: a.y - 10, vx: Math.cos(ang) * arma.velocidad, vy: Math.sin(ang) * arma.velocidad, arma, giro: 0 });
+        a.enfriamiento = ENFRIAMIENTO_AYUDANTE;
+      }
     }
   }
 
@@ -444,6 +493,8 @@
         mostrarAviso('¡Ñam! +5', l.x, l.y - 55, '#2b8a3e');
       }
     }
+
+    actualizarAyudantes();
 
     // Bandidos nuevos
     contadorBandidos--;
@@ -573,6 +624,9 @@
     // Bandidos
     for (const b of bandidos) dibujarBandido(b);
 
+    // Ayudantes
+    for (const a of ayudantes) dibujarAyudante(a);
+
     // Jugador
     dibujarJugador(jugador.x, jugador.y);
 
@@ -628,7 +682,7 @@
     ctx.fillText('Puntos: ' + puntos, 20, 60);
     ctx.font = '18px system-ui, sans-serif';
     ctx.fillStyle = '#c9d4ff';
-    ctx.fillText('Bandidos espantados: ' + bandidosEspantados, 20, 86);
+    ctx.fillText('Bandidos: ' + bandidosEspantados + (ayudantes.length ? '   Ayudantes: ' + ayudantes.length : ''), 20, 86);
     ctx.textAlign = 'right';
     ctx.fillStyle = '#ffcc00';
     ctx.font = 'bold 20px system-ui, sans-serif';
@@ -636,7 +690,11 @@
     ctx.fillStyle = '#c9d4ff';
     ctx.font = '18px system-ui, sans-serif';
     const faltan = armaActual < ARMAS.length - 1 ? (BANDIDOS_POR_ARMA * (armaActual + 1) - bandidosEspantados) : 0;
-    ctx.fillText(faltan > 0 ? 'Arma nueva en ' + faltan : '¡Arma máxima!', ANCHO - 20, 86);
+    const faltanAyudante = ayudantes.length < MAXIMO_AYUDANTES ? BANDIDOS_POR_AYUDANTE - (bandidosEspantados % BANDIDOS_POR_AYUDANTE) : 0;
+    const partes = [];
+    if (faltan > 0) partes.push('Arma en ' + faltan);
+    if (faltanAyudante) partes.push('Ayudante en ' + faltanAyudante);
+    ctx.fillText(partes.length ? partes.join(' · ') : '¡Todo al máximo!', ANCHO - 20, 86);
 
 
     // Pantallas de inicio y fin
@@ -657,14 +715,15 @@
           'Toca la pantalla (o haz clic) para lanzarles cosas.',
           'Arrastra el dedo (o mueve el ratón) para correr.',
           'Cada ' + BANDIDOS_POR_ARMA + ' bandidos espantados: ¡arma nueva!',
+          'Cada ' + BANDIDOS_POR_AYUDANTE + ' bandidos: ¡llega un ayudante!',
           'Quédate quieto junto a la laguna para pescar',
           'peces gigantes: dan puntos y se pueden lanzar.',
           'El mapa es grande: mira el mini-mapa de arriba.'
         ];
-        lineas.forEach((t, i) => ctx.fillText(t, ANCHO / 2, ALTO / 2 - 105 + i * 31));
+        lineas.forEach((t, i) => ctx.fillText(t, ANCHO / 2, ALTO / 2 - 120 + i * 30));
       } else {
         ctx.fillText('Bandidos espantados: ' + bandidosEspantados, ANCHO / 2, ALTO / 2 - 50);
-        ctx.fillText('Llamas alimentadas: ' + llamasAlimentadas, ANCHO / 2, ALTO / 2 - 15);
+        ctx.fillText('Llamas alimentadas: ' + llamasAlimentadas + '   Ayudantes: ' + ayudantes.length, ANCHO / 2, ALTO / 2 - 15);
         ctx.font = 'bold 32px system-ui, sans-serif';
         ctx.fillText('Puntos: ' + puntos, ANCHO / 2, ALTO / 2 + 40);
       }
@@ -695,6 +754,10 @@
       if (b.estado === 'huyendo') continue;
       ctx.fillStyle = '#212529';
       ctx.beginPath(); ctx.arc(ox + b.x * esc, oy + b.y * esc, 3, 0, Math.PI * 2); ctx.fill();
+    }
+    for (const a of ayudantes) {
+      ctx.fillStyle = a.color;
+      ctx.beginPath(); ctx.arc(ox + a.x * esc, oy + a.y * esc, 2.5, 0, Math.PI * 2); ctx.fill();
     }
     ctx.fillStyle = '#ffcc00';
     ctx.beginPath(); ctx.arc(ox + jugador.x * esc, oy + jugador.y * esc, 3.5, 0, Math.PI * 2); ctx.fill();
@@ -938,6 +1001,31 @@
       ctx.fillRect(x - 10, y - 15, 7, 3);
       ctx.fillRect(x + 3, y - 15, 7, 3);
     }
+  }
+
+  function dibujarAyudante(a) {
+    const x = a.x, y = a.y;
+    dibujarSombra(x, y + 34, 24);
+    // Camiseta de un color
+    ctx.fillStyle = a.color;
+    ctx.beginPath(); ctx.ellipse(x, y + 16, 20, 18, 0, 0, Math.PI * 2); ctx.fill();
+    // Cabeza
+    ctx.fillStyle = '#ffd8b1';
+    ctx.strokeStyle = '#e0b48c'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y - 8, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // Gorra del color de la camiseta
+    ctx.fillStyle = a.color;
+    ctx.beginPath(); ctx.arc(x, y - 12, 18, Math.PI, Math.PI * 2); ctx.fill();
+    ctx.fillRect(x - 4, y - 14, 26, 5);
+    // Cara
+    ctx.fillStyle = '#222';
+    ctx.beginPath(); ctx.arc(x - 6, y - 7, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + 6, y - 7, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#222';
+    ctx.beginPath(); ctx.arc(x, y - 2, 6, 0.2, Math.PI - 0.2); ctx.stroke();
+    // Tomate en la mano, listo para lanzar
+    ctx.fillStyle = '#e03131';
+    ctx.beginPath(); ctx.arc(x + 20, y + 8, 6, 0, Math.PI * 2); ctx.fill();
   }
 
   function dibujarJugador(x, y) {
