@@ -104,6 +104,9 @@ seguido salen biberones) están en la sección **"Configuración del juego"** de
   llama y avisa. Si una llama se queda sin comida, se va triste.
 - Los bandidos entran por los bordes, agarran una llama y corren a llevársela.
   Si salen de la pantalla con ella, la pierdes. Si pierdes las 3, se acaba.
+- Cada bandido que espantas hace que los siguientes vengan un poco más rápido
+  (el marcador muestra "Rapidez x1.0, x1.3..."), hasta casi la velocidad del
+  guardián. El perro siempre es más rápido que ellos.
 - Espántalos lanzándoles cosas: el disparo apunta solo al bandido más cercano,
   pero solo alcanza 3 metros. Alrededor del guardián se ven dos círculos: el
   pequeño verde es 1 metro (alimentar) y el grande blanco es 3 metros (lanzar).

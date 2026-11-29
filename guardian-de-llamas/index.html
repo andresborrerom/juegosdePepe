@@ -71,6 +71,8 @@
   const TIEMPO_MINIMO_ENTRE_BANDIDOS = 110;
   const VELOCIDAD_BANDIDO = 1.5;
   const VELOCIDAD_EXTRA_BANDIDO = 0.1;     // por cada arma conseguida, los bandidos corren más
+  const VELOCIDAD_EXTRA_POR_ESPANTADO = 0.05; // y por cada bandido espantado, los siguientes van más rápido
+  const VELOCIDAD_MAXIMA_BANDIDO = 4.0;    // casi tan rápido como Pepe (4.2); el perro siempre los alcanza
   const ENFRIAMIENTO_DISPARO = 18;         // cuadros de espera entre disparos
   const BANDIDOS_POR_AYUDANTE = 15;        // cada tantos bandidos espantados llega un ayudante
   const MAXIMO_AYUDANTES = 3;
@@ -372,11 +374,16 @@
     else { x = -20; y = Math.random() * MUNDO.alto; }
     bandidos.push({
       x, y,
-      velocidad: VELOCIDAD_BANDIDO + armaActual * VELOCIDAD_EXTRA_BANDIDO,
+      velocidad: velocidadBandidosAhora(),
       estado: 'buscando',    // 'buscando', 'escapando' (con llama), 'huyendo' (asustado)
       llama: null,
       tiempo: 0
     });
+  }
+
+  // Qué tan rápido vienen los bandidos ahora: cada vez más
+  function velocidadBandidosAhora() {
+    return Math.min(VELOCIDAD_MAXIMA_BANDIDO, VELOCIDAD_BANDIDO + armaActual * VELOCIDAD_EXTRA_BANDIDO + bandidosEspantados * VELOCIDAD_EXTRA_POR_ESPANTADO);
   }
 
   function llamaLibreMasCercana(b) {
@@ -414,6 +421,10 @@
     explotar(x, y, ARMAS[armaActual].color);
     // ¿Llegó un ayudante?
     if (bandidosEspantados % BANDIDOS_POR_AYUDANTE === 0 && ayudantes.length < MAXIMO_AYUDANTES) crearAyudante();
+    // Cada 10 bandidos, aviso de que vienen más rápido
+    if (bandidosEspantados % 10 === 0 && velocidadBandidosAhora() < VELOCIDAD_MAXIMA_BANDIDO) {
+      mostrarAviso('¡Los bandidos vienen más rápido!', jugador.x, jugador.y - 130, '#c92a2a');
+    }
     mostrarAviso(['¡AY!', '¡SOCORRO!', '¡ME RINDO!', '¡QUÉ ASCO!'][Math.floor(Math.random() * 4)], b.x, b.y - 50, '#212529');
     // ¿Toca arma nueva?
     const nuevaArma = Math.min(Math.floor(bandidosEspantados / BANDIDOS_POR_ARMA), ARMAS.length - 1);
@@ -790,7 +801,7 @@
     ctx.fillText('Puntos: ' + puntos, 20, 60);
     ctx.font = '18px system-ui, sans-serif';
     ctx.fillStyle = '#c9d4ff';
-    ctx.fillText('Bandidos: ' + bandidosEspantados + (ayudantes.length ? '   Ayudantes: ' + ayudantes.length : ''), 20, 86);
+    ctx.fillText('Bandidos: ' + bandidosEspantados + ' · Rapidez x' + (velocidadBandidosAhora() / VELOCIDAD_BANDIDO).toFixed(1) + (ayudantes.length ? ' · Ayud: ' + ayudantes.length : ''), 20, 86);
     ctx.textAlign = 'right';
     ctx.fillStyle = '#ffcc00';
     ctx.font = 'bold 20px system-ui, sans-serif';
@@ -819,7 +830,8 @@
         const lineas = [
           'Cuida tus 3 llamas del corral.',
           'Toca una llama para darle comida (a 1 metro).',
-          'Los bandidos entran por los bordes a robarlas.',
+          'Los bandidos entran por los bordes a robarlas,',
+          'y cada vez vienen más rápido.',
           'Toca la pantalla para lanzarles cosas (llegan a 3 m).',
           'Arrastra el dedo (o mueve el ratón) para correr.',
           'Cada ' + BANDIDOS_POR_ARMA + ' bandidos espantados: ¡arma nueva!',
@@ -829,7 +841,7 @@
           'peces gigantes: dan puntos y se pueden lanzar.',
           'El mapa es grande: mira el mini-mapa de arriba.'
         ];
-        lineas.forEach((t, i) => ctx.fillText(t, ANCHO / 2, ALTO / 2 - 135 + i * 29));
+        lineas.forEach((t, i) => ctx.fillText(t, ANCHO / 2, ALTO / 2 - 150 + i * 28));
       } else {
         ctx.fillText('Bandidos espantados: ' + bandidosEspantados, ANCHO / 2, ALTO / 2 - 50);
         ctx.fillText('Llamas alimentadas: ' + llamasAlimentadas + '   Ayudantes: ' + ayudantes.length, ANCHO / 2, ALTO / 2 - 15);
