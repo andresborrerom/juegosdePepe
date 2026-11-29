@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0b1a3a">
+  <link rel="manifest" href="../manifest.json">
+  <link rel="apple-touch-icon" href="../iconos/apple-touch-icon.png">
+  <title>Calcetín Navideño · Juegos Locos de Pepe</title>
+  <style>
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      background: #0b1a3a;
+      overflow: hidden;
+      touch-action: none;
+      -webkit-user-select: none; user-select: none;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #juego { display: block; margin: 0 auto; background: #10264d; touch-action: none; }
+    #volver {
+      position: fixed; top: calc(env(safe-area-inset-top) + 8px); left: 10px; z-index: 2;
+      color: #fff; text-decoration: none; background: rgba(0,0,0,0.45);
+      padding: 6px 12px; border-radius: 999px; font-size: 14px; font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <a id="volver" href="../index.html">◀ Juegos</a>
+  <canvas id="juego"></canvas>
+
+  <script>
+  // =====================================================================
+  //  CALCETÍN NAVIDEÑO - versión 1
+  //  Idea de Pepe. Hecho por Pepe, Andrés y Claude.
+  //
+  //  Mueves un calcetín navideño del Barça por abajo de la pantalla y atrapas
+  //  los trofeos que caen. También caen BOMBAS: si atrapas una, ¡BOOM!, tus
+  //  puntos y tu nivel vuelven a cero. Cada 20 puntos subes de nivel y todo
+  //  cae más rápido. Los escudos aguantan una bomba.
+  // =====================================================================
+
+  const canvas = document.getElementById('juego');
+  const ctx = canvas.getContext('2d');
+  const ANCHO = 600;
+  const ALTO = 800;
+  let escala = 1;
+
+  function ajustarTamano() {
+    escala = Math.min(window.innerWidth / ANCHO, window.innerHeight / ALTO);
+    canvas.width = ANCHO * escala * devicePixelRatio;
+    canvas.height = ALTO * escala * devicePixelRatio;
+    canvas.style.width = (ANCHO * escala) + 'px';
+    canvas.style.height = (ALTO * escala) + 'px';
+    canvas.style.marginTop = ((window.innerHeight - ALTO * escala) / 2) + 'px';
+    ctx.setTransform(escala * devicePixelRatio, 0, 0, escala * devicePixelRatio, 0, 0);
+  }
+  window.addEventListener('resize', ajustarTamano);
+  ajustarTamano();
+
+  // --- Configuración del juego (¡aquí se puede jugar con los números!) -----
+  const PUNTOS_POR_NIVEL = 20;           // cada tantos puntos, subes de nivel
+  const VELOCIDAD_CAIDA = 2.2;           // qué tan rápido caen las cosas en el nivel 1
+  const VELOCIDAD_EXTRA_POR_NIVEL = 0.45;
+  const TIEMPO_ENTRE_COSAS = 55;         // cuadros entre una cosa y otra en el nivel 1 (60 = 1 segundo)
+  const TIEMPO_MINIMO_ENTRE_COSAS = 18;
+  const PROBABILIDAD_BOMBA = 0.12;       // en el nivel 1; sube con cada nivel
+  const PROBABILIDAD_BOMBA_EXTRA = 0.03;
+  const PROBABILIDAD_ESTRELLA = 0.04;    // el escudo 🛡 aguanta una bomba
+  const VELOCIDAD_TECLADO = 9;
+
+  // Los trofeos que caen y cuántos puntos valen (los más valiosos son más raros)
+  const DULCES = [
+    { icono: '⚽', puntos: 1, nombre: 'balón' },
+    { icono: '🏅', puntos: 2, nombre: 'medalla' },
+    { icono: '🥇', puntos: 2, nombre: 'medalla de oro' },
+    { icono: '🏆', puntos: 3, nombre: 'copa' },
+    { icono: '👑', puntos: 3, nombre: 'corona' },
+    { icono: '🌟', puntos: 5, nombre: 'Balón de Oro' }
+  ];
+
+  // --- El calcetín -------------------------------------------------------------
+  const calcetin = {
+    x: ANCHO / 2, y: ALTO - 70,
+    ancho: 90, alto: 110,
+    xAnterior: ANCHO / 2,
+    sacudida: 0,            // cuando explota una bomba, tiembla
+    escudo: false
+  };
+
+  // --- Estado --------------------------------------------------------------------
+  let cosas = [];           // lo que va cayendo: { x, y, tipo: 'dulce'|'bomba'|'estrella', dulce, vy, giro }
+  let particulas = [];
+  let avisos = [];
+  let copos = [];
+  let puntos = 0;
+  let nivel = 1;
+  let atrapados = 0;
+  let explosiones = 0;
+  let contadorCosas = 0;
+  let cuadros = 0;
+  let estado = 'inicio';    // 'inicio', 'jugando'
+  let record = 0;
+  try { record = Number(localStorage.getItem('calcetin-record') || 0); } catch (e) {}
+
+  for (let i = 0; i < 70; i++) copos.push({ x: Math.random() * ANCHO, y: Math.random() * ALTO, r: 1 + Math.random() * 2.5, v: 0.3 + Math.random() * 0.8, w: Math.random() * Math.PI * 2 });
+
+  function reiniciarJuego() {
+    cosas = []; particulas = []; avisos = [];
+    puntos = 0; nivel = 1; atrapados = 0; explosiones = 0;
+    contadorCosas = 60;
+    calcetin.escudo = false;
+    calcetin.x = ANCHO / 2;
+    estado = 'jugando';
+  }
+
+  function mostrarAviso(texto, x, y, color, grande) {
+    x = Math.max(120, Math.min(ANCHO - 120, x));
+    avisos.push({ texto, x, y, color, tiempo: grande ? 110 : 70, grande: !!grande });
+  }
+
+  function explotar(x, y, color, cantidad) {
+    for (let i = 0; i < cantidad; i++) {
+      const a = Math.random() * Math.PI * 2, v = 1.5 + Math.random() * 4;
+      particulas.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1.5, color, tiempo: 30 + Math.random() * 20 });
+    }
+  }
+
+  // --- Controles -----------------------------------------------------------------
+  function moverA(xPantalla) {
+    const rect = canvas.getBoundingClientRect();
+    calcetin.x = (xPantalla - rect.left) / escala;
+    limitar();
+  }
+  function limitar() {
+    calcetin.x = Math.max(calcetin.ancho / 2, Math.min(ANCHO - calcetin.ancho / 2, calcetin.x));
+  }
+  canvas.addEventListener('mousemove', (e) => moverA(e.clientX));
+  canvas.addEventListener('mousedown', () => { if (estado !== 'jugando') reiniciarJuego(); });
+  canvas.addEventListener('touchstart', (e) => { e.preventDefault(); moverA(e.touches[0].clientX); if (estado !== 'jugando') reiniciarJuego(); }, { passive: false });
+  canvas.addEventListener('touchmove', (e) => { e.preventDefault(); moverA(e.touches[0].clientX); }, { passive: false });
+  const teclas = {};
+  window.addEventListener('keydown', (e) => { teclas[e.key] = true; if ((e.key === ' ' || e.key === 'Enter') && estado !== 'jugando') reiniciarJuego(); });
+  window.addEventListener('keyup', (e) => { teclas[e.key] = false; });
+
+  // --- Cosas que caen --------------------------------------------------------------
+  function crearCosa() {
+    const azar = Math.random();
+    const probBomba = PROBABILIDAD_BOMBA + (nivel - 1) * PROBABILIDAD_BOMBA_EXTRA;
+    let cosa;
+    if (azar < probBomba) cosa = { tipo: 'bomba' };
+    else if (azar < probBomba + PROBABILIDAD_ESTRELLA) cosa = { tipo: 'estrella' };
+    else {
+      // Los dulces que valen más son más raros
+      const pesos = DULCES.map(d => 6 - d.puntos);
+      const total = pesos.reduce((a, b) => a + b, 0);
+      let r = Math.random() * total, i = 0;
+      while (r > pesos[i]) { r -= pesos[i]; i++; }
+      cosa = { tipo: 'dulce', dulce: DULCES[Math.min(i, DULCES.length - 1)] };
+    }
+    cosa.x = 40 + Math.random() * (ANCHO - 80);
+    cosa.y = 80;
+    cosa.vy = VELOCIDAD_CAIDA + (nivel - 1) * VELOCIDAD_EXTRA_POR_NIVEL + Math.random() * 0.8;
+    cosa.vx = (Math.random() - 0.5) * 1.2;
+    cosa.giro = Math.random() * Math.PI * 2;
+    cosa.velGiro = (Math.random() - 0.5) * 0.08;
+    cosas.push(cosa);
+  }
+
+  function atrapar(cosa) {
+    if (cosa.tipo === 'dulce') {
+      puntos += cosa.dulce.puntos;
+      atrapados++;
+      mostrarAviso('+' + cosa.dulce.puntos, cosa.x, calcetin.y - 70, '#ffd43b');
+      explotar(cosa.x, calcetin.y - 50, '#ffd43b', 8);
+      // ¿Subiste de nivel?
+      const nuevoNivel = 1 + Math.floor(puntos / PUNTOS_POR_NIVEL);
+      if (nuevoNivel > nivel) {
+        nivel = nuevoNivel;
+        mostrarAviso('¡NIVEL ' + nivel + '! Todo cae más rápido', ANCHO / 2, 300, '#8ce99a', true);
+        explotar(ANCHO / 2, 300, '#8ce99a', 30);
+      }
+      if (puntos > record) { record = puntos; try { localStorage.setItem('calcetin-record', String(record)); } catch (e) {} }
+    } else if (cosa.tipo === 'estrella') {
+      calcetin.escudo = true;
+      mostrarAviso('¡ESCUDO! Aguanta una bomba 🛡', cosa.x, calcetin.y - 70, '#74c0fc');
+      explotar(cosa.x, calcetin.y - 50, '#74c0fc', 16);
+    } else if (cosa.tipo === 'bomba') {
+      if (calcetin.escudo) {
+        calcetin.escudo = false;
+        mostrarAviso('¡El escudo te salvó!', cosa.x, calcetin.y - 70, '#74c0fc');
+        explotar(cosa.x, calcetin.y - 50, '#74c0fc', 20);
+        calcetin.sacudida = 15;
+      } else {
+        explosiones++;
+        mostrarAviso('¡BOOM! Progreso reiniciado 💥', ANCHO / 2, 300, '#ff6b6b', true);
+        explotar(cosa.x, calcetin.y - 40, '#ff6b6b', 40);
+        explotar(cosa.x, calcetin.y - 40, '#ffa94d', 30);
+        puntos = 0;
+        nivel = 1;
+        calcetin.sacudida = 40;
+        cosas = [];   // la explosión limpia la pantalla, para arrancar de nuevo tranquilo
+      }
+    }
+  }
+
+  // --- ACTUALIZAR -------------------------------------------------------------------
+  function actualizar() {
+    cuadros++;
+    for (const c of copos) { c.y += c.v; c.w += 0.02; c.x += Math.sin(c.w) * 0.3; if (c.y > ALTO) { c.y = -5; c.x = Math.random() * ANCHO; } }
+    for (const a of avisos) { a.y -= 0.7; a.tiempo--; }
+    avisos = avisos.filter(a => a.tiempo > 0);
+    for (const p of particulas) { p.x += p.vx; p.y += p.vy; p.vy += 0.12; p.tiempo--; }
+    particulas = particulas.filter(p => p.tiempo > 0);
+    if (calcetin.sacudida > 0) calcetin.sacudida--;
+    if (estado !== 'jugando') return;
+
+    if (teclas['ArrowLeft'] || teclas['a']) calcetin.x -= VELOCIDAD_TECLADO;
+    if (teclas['ArrowRight'] || teclas['d']) calcetin.x += VELOCIDAD_TECLADO;
+    limitar();
+
+    // Caen cosas nuevas
+    contadorCosas--;
+    if (contadorCosas <= 0) {
+      crearCosa();
+      contadorCosas = Math.max(TIEMPO_MINIMO_ENTRE_COSAS, TIEMPO_ENTRE_COSAS - (nivel - 1) * 7);
+    }
+
+    // Mover lo que cae y revisar si cae en el calcetín
+    const bocaY = calcetin.y - calcetin.alto / 2 + 10;      // la boca del calcetín
+    const bocaIzq = calcetin.x - calcetin.ancho / 2, bocaDer = calcetin.x + calcetin.ancho / 2;
+    for (const c of cosas) {
+      c.y += c.vy; c.x += c.vx; c.giro += c.velGiro;
+      if (c.x < 20 || c.x > ANCHO - 20) c.vx = -c.vx;
+      if (!c.muerta && c.y >= bocaY - 10 && c.y <= bocaY + 30 && c.x >= bocaIzq && c.x <= bocaDer) {
+        c.muerta = true;
+        atrapar(c);
+        if (c.tipo === 'bomba' && !calcetin.escudo) break; // cosas ya se vació
+      }
+      if (c.y > ALTO + 30) c.muerta = true;
+    }
+    cosas = cosas.filter(c => !c.muerta);
+  }
+
+  // --- DIBUJAR -------------------------------------------------------------------------
+  function dibujar() {
+    // Cielo nocturno
+    const grad = ctx.createLinearGradient(0, 0, 0, ALTO);
+    grad.addColorStop(0, '#0b1a3a'); grad.addColorStop(1, '#1d3b6e');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, ANCHO, ALTO);
+    // Copos de nieve
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    for (const c of copos) { ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); ctx.fill(); }
+    // Luces navideñas colgando debajo de la barra
+    for (let i = 0; i < 14; i++) {
+      const x = 20 + i * 43, encendida = Math.floor(cuadros / 20 + i) % 3 === 0;
+      ctx.fillStyle = ['#ff6b6b', '#51cf66', '#ffd43b', '#74c0fc'][i % 4];
+      ctx.globalAlpha = encendida ? 1 : 0.45;
+      ctx.beginPath(); ctx.arc(x, 112 + Math.sin(i) * 4, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.strokeStyle = '#2f9e44'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, 104); for (let i = 0; i < 14; i++) ctx.lineTo(20 + i * 43, 106 + Math.sin(i) * 4); ctx.lineTo(ANCHO, 104); ctx.stroke();
+    // Nieve en el piso
+    ctx.fillStyle = '#f8f9fa';
+    ctx.beginPath(); ctx.moveTo(0, ALTO); ctx.lineTo(0, ALTO - 24);
+    for (let x = 0; x <= ANCHO; x += 40) ctx.quadraticCurveTo(x + 20, ALTO - 38, x + 40, ALTO - 24);
+    ctx.lineTo(ANCHO, ALTO); ctx.closePath(); ctx.fill();
+
+    // Cosas que caen
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const c of cosas) {
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.rotate(Math.sin(c.giro) * 0.4);
+      if (c.tipo === 'bomba') {
+        dibujarBomba(0, 0);
+      } else if (c.tipo === 'estrella') {
+        ctx.font = '40px system-ui, sans-serif';
+        ctx.shadowColor = '#74c0fc'; ctx.shadowBlur = 16;
+        ctx.fillText('🛡', 0, 0);
+      } else {
+        ctx.font = '40px system-ui, sans-serif';
+        ctx.fillText(c.dulce.icono, 0, 0);
+      }
+      ctx.restore();
+    }
+
+    // Calcetín
+    const sacudidaX = calcetin.sacudida > 0 ? (Math.random() - 0.5) * calcetin.sacudida * 0.6 : 0;
+    dibujarCalcetin(calcetin.x + sacudidaX, calcetin.y);
+
+    // Partículas
+    for (const p of particulas) {
+      ctx.globalAlpha = Math.min(1, p.tiempo / 15);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x - 3, p.y - 3, 6, 6);
+    }
+    ctx.globalAlpha = 1;
+
+    // Barra de arriba
+    ctx.fillStyle = '#0b1a3a';
+    ctx.fillRect(0, 0, ANCHO, 100);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#ffd43b';
+    ctx.font = 'bold 28px system-ui, sans-serif';
+    ctx.fillText('🏆 ' + puntos, 20, 62);
+    ctx.fillStyle = '#c9d4ff';
+    ctx.font = '15px system-ui, sans-serif';
+    ctx.fillText('Récord: ' + record + '   Bombas: ' + explosiones, 20, 86);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#8ce99a';
+    ctx.font = 'bold 22px system-ui, sans-serif';
+    ctx.fillText('Nivel ' + nivel, ANCHO - 20, 62);
+    ctx.fillStyle = '#c9d4ff';
+    ctx.font = '15px system-ui, sans-serif';
+    const faltan = PUNTOS_POR_NIVEL * nivel - puntos;
+    ctx.fillText(calcetin.escudo ? '🛡 Escudo listo · ' : '' + 'Siguiente nivel en ' + faltan, ANCHO - 20, 86);
+    if (calcetin.escudo) { ctx.fillText('🛡 Escudo listo  ·  Siguiente nivel en ' + faltan, ANCHO - 20, 86); }
+
+    // Avisos
+    for (const a of avisos) {
+      ctx.globalAlpha = Math.min(1, a.tiempo / 20);
+      ctx.fillStyle = a.color;
+      ctx.font = 'bold ' + (a.grande ? 30 : 22) + 'px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+      ctx.strokeText(a.texto, a.x, a.y);
+      ctx.fillText(a.texto, a.x, a.y);
+      ctx.globalAlpha = 1;
+    }
+
+    // Pantalla de inicio
+    if (estado === 'inicio') {
+      ctx.fillStyle = 'rgba(11, 26, 58, 0.85)';
+      ctx.fillRect(0, 0, ANCHO, ALTO);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ff6b6b';
+      ctx.font = 'bold 44px system-ui, sans-serif';
+      ctx.fillText('🧦 Calcetín Navideño', ANCHO / 2, ALTO / 2 - 140);
+      ctx.fillStyle = '#ffd43b';
+      ctx.font = 'bold 20px system-ui, sans-serif';
+      ctx.fillText('edición Barça', ANCHO / 2, ALTO / 2 - 110);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '22px system-ui, sans-serif';
+      const lineas = [
+        'Mueve el calcetín y atrapa los trofeos que caen.',
+        '⚽ 1 punto · 🏅🥇 2 · 🏆👑 3 · 🌟 Balón de Oro 5',
+        'Cada ' + PUNTOS_POR_NIVEL + ' puntos subes de nivel: cae más rápido',
+        'y hay más bombas.',
+        '💣 Si atrapas una bomba: ¡BOOM!',
+        'Tus puntos y tu nivel vuelven a cero.',
+        '🛡 El escudo te protege de una bomba.',
+        'Récord: ' + record
+      ];
+      lineas.forEach((t, i) => ctx.fillText(t, ANCHO / 2, ALTO / 2 - 80 + i * 34));
+      ctx.fillStyle = '#c9d4ff';
+      ctx.fillText('Toca o haz clic para empezar', ANCHO / 2, ALTO / 2 + 210);
+    }
+  }
+
+  function dibujarBomba(x, y) {
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath(); ctx.arc(x + 3, y + 5, 22, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#212529';
+    ctx.beginPath(); ctx.arc(x, y, 22, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.25)';
+    ctx.beginPath(); ctx.arc(x - 8, y - 8, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#868e96';
+    ctx.fillRect(x - 6, y - 30, 12, 10);
+    ctx.strokeStyle = '#adb5bd'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(x, y - 30); ctx.quadraticCurveTo(x + 10, y - 42, x + 18, y - 36); ctx.stroke();
+    // Chispa
+    ctx.fillStyle = Math.floor(cuadros / 4) % 2 ? '#ffd43b' : '#ff922b';
+    ctx.beginPath(); ctx.arc(x + 18, y - 36, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 14px system-ui, sans-serif';
+    ctx.fillText('💣', x, y + 1);
+  }
+
+  function dibujarCalcetin(x, y) {
+    const w = calcetin.ancho, h = calcetin.alto;
+    const arriba = y - h / 2, abajo = y + h / 2;
+    ctx.save();
+    // Escudo
+    if (calcetin.escudo) {
+      ctx.strokeStyle = 'rgba(116,192,252,' + (0.5 + Math.sin(cuadros / 6) * 0.3) + ')';
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.ellipse(x, y, w / 2 + 16, h / 2 + 12, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    // Pierna del calcetín con punta hacia la derecha, en franjas blaugrana
+    function caminoCalcetin() {
+      ctx.beginPath();
+      ctx.moveTo(x - w / 2, arriba + 24);
+      ctx.lineTo(x + w / 2, arriba + 24);
+      ctx.lineTo(x + w / 2, abajo - 40);
+      ctx.quadraticCurveTo(x + w / 2 + 40, abajo - 30, x + w / 2 + 30, abajo - 5);
+      ctx.quadraticCurveTo(x + w / 2 + 10, abajo + 8, x - w / 2 + 10, abajo);
+      ctx.quadraticCurveTo(x - w / 2 - 6, abajo - 4, x - w / 2, abajo - 20);
+      ctx.closePath();
+    }
+    ctx.save();
+    caminoCalcetin(); ctx.clip();
+    const colores = ['#a50044', '#004d98'];
+    const franjas = 7, anchoFranja = (w + 50) / franjas;
+    for (let i = 0; i < franjas; i++) { ctx.fillStyle = colores[i % 2]; ctx.fillRect(x - w / 2 + i * anchoFranja, arriba, anchoFranja + 1, h + 20); }
+    // Franja dorada
+    ctx.fillStyle = '#ffd43b';
+    ctx.fillRect(x - w / 2, arriba + 56, w + 50, 8);
+    ctx.restore();
+    ctx.strokeStyle = '#5c0a2a'; ctx.lineWidth = 3;
+    caminoCalcetin(); ctx.stroke();
+    // Puntera y talón dorados
+    ctx.fillStyle = '#ffd43b';
+    ctx.beginPath(); ctx.ellipse(x + w / 2 + 14, abajo - 12, 18, 12, -0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x - w / 2 + 6, abajo - 14, 12, 12, 0, 0, Math.PI * 2); ctx.fill();
+    // Puño blanco (la boca, donde caen los dulces)
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#ced4da';
+    ctx.beginPath();
+    ctx.moveTo(x - w / 2 - 6, arriba); ctx.lineTo(x + w / 2 + 6, arriba); ctx.lineTo(x + w / 2 + 6, arriba + 26); ctx.lineTo(x - w / 2 - 6, arriba + 26); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#dee2e6';
+    ctx.beginPath(); ctx.ellipse(x, arriba, w / 2 + 6, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#495057';
+    ctx.beginPath(); ctx.ellipse(x, arriba, w / 2 - 6, 4, 0, 0, Math.PI * 2); ctx.fill();
+    // Nombre
+    ctx.fillStyle = '#004d98';
+    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('PEPE', x, arriba + 13);
+    ctx.restore();
+  }
+
+  // --- EL BUCLE DEL JUEGO -------------------------------------------------
+  function bucle() {
+    actualizar();
+    dibujar();
+    requestAnimationFrame(bucle);
+  }
+  bucle();
+  </script>
+</body>
+</html>

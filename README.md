@@ -19,6 +19,7 @@ Cómo está organizado:
 | `cuida-al-bebe/` | Juego 2: el bebé gatea hacia los peligros y hay que rescatarlo |
 | `guardian-de-llamas/` | Juego 3: alimenta las llamas y espanta a los bandidos con armas locas |
 | `cocina-de-pepe/` | Juego 4: cocina para los clientes y compra ingredientes nuevos |
+| `calcetin-navideno/` | Juego 5: atrapa trofeos con un calcetín del Barça, sin tocar las bombas |
 | `iconos/` | El icono de la app (balón sobre franjas blaugrana) |
 | `manifest.json` y `sw.js` | Lo que hace que la web se comporte como app y funcione sin internet |
 | `.github/workflows/pages.yml` | Publica la app automáticamente cada vez que subimos cambios |
@@ -173,3 +174,22 @@ Los números (paciencia, cuánto tardan los clientes, precios de ingredientes y
 platos, recetas) están en la sección **"Configuración del juego"** de
 `cocina-de-pepe/index.html`. Agregar un plato nuevo es una sola línea en la
 lista de PLATOS.
+
+## Calcetín Navideño, edición Barça (idea de Pepe)
+
+- Mueves un calcetín navideño con los colores del Barça por abajo de la
+  pantalla y atrapas los trofeos que caen: balón (1 punto), medallas (2),
+  copa y corona (3) y el Balón de Oro (5). Los más valiosos caen menos.
+- Cada 20 puntos subes de nivel: todo cae más rápido y hay más bombas.
+- Si atrapas una bomba, ¡BOOM!: tus puntos y tu nivel vuelven a cero y la
+  pantalla se limpia para empezar de nuevo.
+- El escudo 🛡 cae de vez en cuando y te protege de una bomba.
+- Se guarda el récord en el dispositivo.
+
+Controles:
+- **iPhone / iPad:** arrastra el dedo para mover el calcetín.
+- **PC:** mueve el ratón o usa las flechas.
+
+Los números (puntos por nivel, velocidad, cuántas bombas caen, los trofeos y
+sus puntos) están en la sección **"Configuración del juego"** de
+`calcetin-navideno/index.html`.
