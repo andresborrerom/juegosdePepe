@@ -147,7 +147,9 @@ hambre) están en la sección **"Configuración del juego"** de
 ## La Cocina de Pepe (idea de Pepe)
 
 - Tienes la cocina de tu casa. Llegan clientes (hasta 3 en fila) y cada uno
-  pide un plato. Se atiende primero al de la flecha amarilla.
+  pide platos. Al principio piden uno; cuando ya vendiste varios, piden hasta
+  3 seguidos (la burbuja muestra "+2" si quedan más). Se atiende primero al de
+  la flecha amarilla.
 - Para cocinar, toca los ingredientes del estante en el orden que muestra el
   plato. Si tocas uno equivocado, el plato se arruina y empiezas de nuevo.
   Al completarlo se entrega solo y el cliente paga (con propina si fuiste

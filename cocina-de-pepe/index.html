@@ -66,8 +66,10 @@
   const PACIENCIA_INICIAL = 1500;        // cuadros que aguanta un cliente al principio (60 = 1 segundo)
   const PACIENCIA_MINIMA = 600;
   const PACIENCIA_MENOS_POR_PLATO = 25;  // cada plato vendido, los clientes aguantan un poquito menos
-  const TIEMPO_ENTRE_CLIENTES = 420;     // cuadros entre cliente y cliente al principio
-  const TIEMPO_MINIMO_ENTRE_CLIENTES = 150;
+  const TIEMPO_ENTRE_CLIENTES = 330;     // cuadros entre cliente y cliente al principio
+  const TIEMPO_MINIMO_ENTRE_CLIENTES = 120;
+  const MAXIMO_PLATOS_POR_CLIENTE = 3;   // la gente pide hasta 3 platos seguidos
+  const VENDIDOS_PARA_PEDIR_MAS = 4;     // cada tantos platos vendidos, los clientes piden un plato más
   const MAXIMO_CLIENTES = 3;
   const PERRO_DESCANSO = 600;            // tras entretener a un cliente, el perro descansa 10 segundos
 
@@ -158,8 +160,14 @@
     const indice = Math.min(disponibles.length - 1, Math.floor(Math.random() * Math.random() * disponibles.length + disponibles.length * 0.5 * Math.random()));
     const platoPedido = disponibles[Math.max(0, Math.min(disponibles.length - 1, Math.floor(indice)))];
     const paciencia = Math.max(PACIENCIA_MINIMA, PACIENCIA_INICIAL - platosVendidos * PACIENCIA_MENOS_POR_PLATO);
+    // Cuántos platos pide: al principio 1, y cada pocos vendidos puede pedir más (hasta 3)
+    const maximo = Math.min(MAXIMO_PLATOS_POR_CLIENTE, 1 + Math.floor(platosVendidos / VENDIDOS_PARA_PEDIR_MAS));
+    const cuantos = 1 + Math.floor(Math.random() * maximo);
+    const pedidos = [platoPedido];
+    for (let k = 1; k < cuantos; k++) pedidos.push(disponibles[Math.floor(Math.random() * disponibles.length)]);
     clientes.push({
       plato: platoPedido,
+      pedidos,
       paciencia, pacienciaMax: paciencia,
       color: COLORES_CLIENTES[Math.floor(Math.random() * COLORES_CLIENTES.length)],
       entretenido: false,
@@ -191,13 +199,22 @@
   }
 
   function entregar() {
-    const cliente = clientes.shift();
+    const cliente = clientes[0];
     const pago = cliente.plato.precio + (cliente.paciencia > cliente.pacienciaMax * 0.6 ? 2 : 0); // propina si fuiste rápido
     plata += pago;
     platosVendidos++;
     plato = [];
     mostrarAviso('¡' + cliente.plato.nombre + '! +$' + pago, posicionCliente(0).x, 150, '#2b8a3e');
     explotar(posicionCliente(0).x, 200, '#ffd43b');
+    cliente.pedidos.shift();
+    if (cliente.pedidos.length) {
+      // Todavía quiere más: pide el siguiente plato y recupera algo de paciencia
+      cliente.plato = cliente.pedidos[0];
+      cliente.paciencia = Math.min(cliente.pacienciaMax, cliente.paciencia + cliente.pacienciaMax * 0.4);
+      mostrarAviso('¡Quiero más! ' + cliente.plato.icono, posicionCliente(0).x, 120, '#e8590c');
+    } else {
+      clientes.shift();
+    }
     if (plata > mejorPlata) { mejorPlata = plata; try { localStorage.setItem('cocina-mejor', String(mejorPlata)); } catch (e) {} }
   }
 
@@ -453,7 +470,7 @@
       ctx.font = '21px system-ui, sans-serif';
       if (estado === 'inicio') {
         const lineas = [
-          'Llegan clientes a tu casa y piden un plato.',
+          'Llegan clientes a tu casa y piden platos (¡hasta 3!).',
           'Prepáralo tocando los ingredientes del estante',
           'en el orden que muestra el plato.',
           'Si te equivocas, el plato se arruina.',
@@ -571,6 +588,13 @@
     ctx.font = '15px system-ui, sans-serif';
     ctx.fillStyle = '#000';
     ctx.fillText(c.plato.receta.map(id => ingrediente(id).icono).join(''), bx, by + 16);
+    if (c.pedidos.length > 1) {
+      ctx.fillStyle = '#e8590c';
+      ctx.beginPath(); ctx.arc(bx + 66, by - 26, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 12px system-ui, sans-serif';
+      ctx.fillText('+' + (c.pedidos.length - 1), bx + 66, by - 25);
+    }
   }
 
   function dibujarPerro(x, y, mira) {
