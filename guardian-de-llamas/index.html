@@ -74,9 +74,10 @@
   const ENFRIAMIENTO_DISPARO = 18;         // cuadros de espera entre disparos
   const BANDIDOS_POR_AYUDANTE = 15;        // cada tantos bandidos espantados llega un ayudante
   const MAXIMO_AYUDANTES = 3;
-  const ALCANCE_AYUDANTE = 300;            // desde qué distancia el ayudante lanza tomates
-  const ENFRIAMIENTO_AYUDANTE = 40;        // cuadros entre tomatazos del ayudante
-  const VELOCIDAD_AYUDANTE = 3;
+  const ALCANCE_AYUDANTE = 320;            // desde qué distancia el ayudante lanza tomates
+  const ENFRIAMIENTO_AYUDANTE = 30;        // cuadros entre tomatazos del ayudante
+  const VELOCIDAD_AYUDANTE = 3.6;          // los ayudantes corren más que los bandidos
+  const RADIO_SUSTO_AYUDANTE = 45;         // si el ayudante llega a tocar al bandido, lo espanta del susto
   const RADIO_AGARRE = 42;                 // qué tan cerca para agarrar pasto, alimentar, etc.
 
   // Las armas locas. Cada una es mejor que la anterior.
@@ -386,12 +387,24 @@
         const d = Math.hypot(b.x - a.x, b.y - a.y);
         if (d < mejorD) { mejorD = d; objetivo = b; }
       }
-      // Si hay un bandido cerca, se acerca un poco; si no, vuelve a su esquina
+      // Si hay un bandido en el mapa, lo persigue (los que llevan una llama son los primeros);
+      // si no hay ninguno, vuelve a su esquina del corral.
+      const conLlama = bandidos.filter(b => b.estado === 'escapando');
+      if (conLlama.length) {
+        objetivo = conLlama.reduce((mejor, b) => Math.hypot(b.x - a.x, b.y - a.y) < Math.hypot(mejor.x - a.x, mejor.y - a.y) ? b : mejor);
+        mejorD = Math.hypot(objetivo.x - a.x, objetivo.y - a.y);
+      }
       let destX = a.casaX, destY = a.casaY;
-      if (objetivo && mejorD < ALCANCE_AYUDANTE * 1.6) { destX = objetivo.x; destY = objetivo.y; }
+      if (objetivo) { destX = objetivo.x; destY = objetivo.y; }
       const dx = destX - a.x, dy = destY - a.y, d = Math.hypot(dx, dy);
-      const pararA = objetivo && destX === objetivo.x ? ALCANCE_AYUDANTE * 0.6 : 3;
-      if (d > pararA) { a.x += dx / d * VELOCIDAD_AYUDANTE; a.y += dy / d * VELOCIDAD_AYUDANTE; }
+      if (d > 3) { a.x += dx / d * VELOCIDAD_AYUDANTE; a.y += dy / d * VELOCIDAD_AYUDANTE; }
+      a.x = Math.max(20, Math.min(MUNDO.ancho - 20, a.x));
+      a.y = Math.max(20, Math.min(MUNDO.alto - 20, a.y));
+      // Si lo alcanza, lo espanta del susto
+      if (objetivo && mejorD < RADIO_SUSTO_AYUDANTE) {
+        espantarBandido(objetivo, objetivo.x, objetivo.y);
+        continue;
+      }
       // Tomatazo
       if (objetivo && mejorD < ALCANCE_AYUDANTE && a.enfriamiento === 0) {
         const ang = Math.atan2(objetivo.y - a.y, objetivo.x - a.x);
