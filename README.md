@@ -118,6 +118,9 @@ seguido salen biberones) están en la sección **"Configuración del juego"** de
   3. Bolas de nieve (salen de a 2)
   4. Cañón de confeti (salen de a 3)
   5. Lanza-pasteles (grandes, rápidos y salpican mucho)
+- Hay un perro guardián junto al corral: cuida 10 segundos, persiguiendo y
+  espantando a ladridos a los bandidos que se acercan, y luego duerme otros
+  10 segundos. Sobre él hay una barrita que muestra cuánto le falta.
 - Cada 15 bandidos espantados llega un ayudante (hasta 3). Persiguen a los
   bandidos por todo el mapa (primero a los que llevan una llama), les lanzan
   tomates y, si los alcanzan, los espantan del susto. Cuando no hay bandidos
