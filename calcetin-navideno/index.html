@@ -184,7 +184,7 @@
       if (puntos > record) { record = puntos; try { localStorage.setItem('calcetin-record', String(record)); } catch (e) {} }
     } else if (cosa.tipo === 'estrella') {
       calcetin.escudo = true;
-      mostrarAviso('¡ESCUDO! Aguanta una bomba 🛡', cosa.x, calcetin.y - 70, '#74c0fc');
+      mostrarAviso('¡ESCUDO! Aguanta una bomba', cosa.x, calcetin.y - 70, '#74c0fc');
       explotar(cosa.x, calcetin.y - 50, '#74c0fc', 16);
     } else if (cosa.tipo === 'bomba') {
       if (calcetin.escudo) {
@@ -278,9 +278,8 @@
       if (c.tipo === 'bomba') {
         dibujarBomba(0, 0);
       } else if (c.tipo === 'estrella') {
-        ctx.font = '40px system-ui, sans-serif';
         ctx.shadowColor = '#74c0fc'; ctx.shadowBlur = 16;
-        ctx.fillText('🛡', 0, 0);
+        dibujarEscudo(0, 0, 1);
       } else {
         ctx.font = '40px system-ui, sans-serif';
         ctx.fillText(c.dulce.icono, 0, 0);
@@ -317,8 +316,8 @@
     ctx.fillStyle = '#c9d4ff';
     ctx.font = '15px system-ui, sans-serif';
     const faltan = PUNTOS_POR_NIVEL * nivel - puntos;
-    ctx.fillText(calcetin.escudo ? '🛡 Escudo listo · ' : '' + 'Siguiente nivel en ' + faltan, ANCHO - 20, 86);
-    if (calcetin.escudo) { ctx.fillText('🛡 Escudo listo  ·  Siguiente nivel en ' + faltan, ANCHO - 20, 86); }
+    ctx.fillText((calcetin.escudo ? 'Escudo listo  ·  ' : '') + 'Siguiente nivel en ' + faltan, ANCHO - 20, 86);
+    if (calcetin.escudo) dibujarEscudo(ANCHO - 215 - String(faltan).length * 9, 80, 0.45);
 
     // Avisos
     for (const a of avisos) {
@@ -352,7 +351,7 @@
         'y hay más bombas.',
         '💣 Si atrapas una bomba: ¡BOOM!',
         'Tus puntos y tu nivel vuelven a cero.',
-        '🛡 El escudo te protege de una bomba.',
+        'El escudo azul te protege de una bomba.',
         'Récord: ' + record
       ];
       lineas.forEach((t, i) => ctx.fillText(t, ANCHO / 2, ALTO / 2 - 80 + i * 34));
@@ -375,9 +374,21 @@
     // Chispa
     ctx.fillStyle = Math.floor(cuadros / 4) % 2 ? '#ffd43b' : '#ff922b';
     ctx.beginPath(); ctx.arc(x + 18, y - 36, 5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fff';
-    ctx.font = 'bold 14px system-ui, sans-serif';
-    ctx.fillText('💣', x, y + 1);
+  }
+
+  // Un escudo azul con borde dorado (el que te protege de una bomba)
+  function dibujarEscudo(x, y, tam) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(tam, tam);
+    ctx.beginPath();
+    ctx.moveTo(0, -22); ctx.lineTo(18, -14); ctx.lineTo(16, 8); ctx.quadraticCurveTo(10, 20, 0, 24);
+    ctx.quadraticCurveTo(-10, 20, -16, 8); ctx.lineTo(-18, -14); ctx.closePath();
+    ctx.fillStyle = '#339af0'; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = '#ffd43b'; ctx.stroke();
+    ctx.fillStyle = '#a5d8ff';
+    ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(12, -10); ctx.lineTo(11, 6); ctx.quadraticCurveTo(6, 14, 0, 17); ctx.closePath(); ctx.fill();
+    ctx.restore();
   }
 
   function dibujarCalcetin(x, y) {
