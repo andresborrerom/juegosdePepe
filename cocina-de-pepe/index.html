@@ -590,10 +590,10 @@
     ctx.fillText(c.plato.receta.map(id => ingrediente(id).icono).join(''), bx, by + 16);
     if (c.pedidos.length > 1) {
       ctx.fillStyle = '#e8590c';
-      ctx.beginPath(); ctx.arc(bx + 66, by - 26, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(bx + 62, by + 16, 13, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#fff';
       ctx.font = 'bold 12px system-ui, sans-serif';
-      ctx.fillText('+' + (c.pedidos.length - 1), bx + 66, by - 25);
+      ctx.fillText('+' + (c.pedidos.length - 1), bx + 62, by + 17);
     }
   }
 
