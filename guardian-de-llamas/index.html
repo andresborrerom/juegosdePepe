@@ -80,8 +80,8 @@
   const RADIO_SUSTO_AYUDANTE = 45;         // si el ayudante llega a tocar al bandido, lo espanta del susto
   const PERRO_SEGUNDOS_DESPIERTO = 10;     // el perro guardián cuida 10 segundos...
   const PERRO_SEGUNDOS_DORMIDO = 10;       // ...y luego duerme otros 10
-  const VELOCIDAD_PERRO = 4.4;
-  const ALCANCE_PERRO = 420;               // hasta dónde persigue bandidos desde su puesto (6 metros)
+  const VELOCIDAD_PERRO = 4.8;             // el perro corre más que todos
+  // Despierto, el perro ataca solo a cualquier bandido del mapa (no tiene límite de alcance)
   const RADIO_MORDIDA = 48;                // si alcanza al bandido, lo espanta a ladridos
   const RADIO_AGARRE = 42;                 // qué tan cerca para agarrar pasto, alimentar, etc.
 
@@ -486,17 +486,19 @@
       mostrarAviso('El perro se durmió... Zzz', perro.x, perro.y - 50, '#495057');
     } else if (!perro.despierto && perro.tiempo >= PERRO_SEGUNDOS_DORMIDO * 60) {
       perro.despierto = true; perro.tiempo = 0;
-      mostrarAviso('¡El perro despertó! ¡GUAU!', perro.x, perro.y - 50, '#e8590c');
+      const hayBandidos = bandidos.some(b => b.estado !== 'huyendo');
+      mostrarAviso(hayBandidos ? '¡El perro despertó! ¡AL ATAQUE!' : '¡El perro despertó! ¡GUAU!', perro.x, perro.y - 50, '#e8590c');
     }
-    if (!perro.despierto) return;   // dormido no hace nada
+    if (!perro.despierto) return;   // dormido no hace nada (se queda donde se durmió)
 
-    // Persigue al bandido más cercano a su puesto, si está dentro de su alcance
+    // Ataca automáticamente: va por el bandido más cercano de todo el mapa.
+    // Si alguno lleva una llama, ese es el primero.
     let objetivo = null, mejorD = Infinity;
-    for (const b of bandidos) {
+    const candidatos = bandidos.filter(b => b.estado === 'escapando').length ? bandidos.filter(b => b.estado === 'escapando') : bandidos;
+    for (const b of candidatos) {
       if (b.estado === 'huyendo') continue;
       const d = Math.hypot(b.x - perro.x, b.y - perro.y);
-      const desdeCasa = Math.hypot(b.x - perro.casaX, b.y - perro.casaY);
-      if (desdeCasa < ALCANCE_PERRO && d < mejorD) { mejorD = d; objetivo = b; }
+      if (d < mejorD) { mejorD = d; objetivo = b; }
     }
     const destX = objetivo ? objetivo.x : perro.casaX, destY = objetivo ? objetivo.y : perro.casaY;
     const dx = destX - perro.x, dy = destY - perro.y, d = Math.hypot(dx, dy);
@@ -507,10 +509,12 @@
     if (objetivo && mejorD < RADIO_MORDIDA) {
       espantarBandido(objetivo, objetivo.x, objetivo.y);
       if (perro.enfriamientoLadrido === 0) {
-        mostrarAviso('¡GUAU GUAU!', perro.x, perro.y - 50, '#e8590c');
+        mostrarAviso(['¡GUAU GUAU!', '¡GRRR!', '¡MORDISCO!'][Math.floor(Math.random() * 3)], perro.x, perro.y - 50, '#e8590c');
         perro.enfriamientoLadrido = 40;
       }
     }
+    perro.x = Math.max(20, Math.min(MUNDO.ancho - 20, perro.x));
+    perro.y = Math.max(20, Math.min(MUNDO.alto - 20, perro.y));
   }
 
   function explotar(x, y, color) {
@@ -820,7 +824,7 @@
           'Arrastra el dedo (o mueve el ratón) para correr.',
           'Cada ' + BANDIDOS_POR_ARMA + ' bandidos espantados: ¡arma nueva!',
           'Cada ' + BANDIDOS_POR_AYUDANTE + ' bandidos: ¡llega un ayudante!',
-          'El perro guardián cuida 10 s y duerme 10 s.',
+          'El perro ataca bandidos 10 s y duerme 10 s.',
           'Quédate quieto junto a la laguna para pescar',
           'peces gigantes: dan puntos y se pueden lanzar.',
           'El mapa es grande: mira el mini-mapa de arriba.'

@@ -123,9 +123,10 @@ seguido salen biberones) están en la sección **"Configuración del juego"** de
   4. Cañón de confeti (salen de a 3)
   5. Lanza-pasteles (grandes, rápidos y salpican mucho)
 - Hay un perro guardián junto al corral (el perro negro de la familia, con su
-  placa verde de hueso): cuida 10 segundos, persiguiendo y
-  espantando a ladridos a los bandidos que se acercan, y luego duerme otros
-  10 segundos. Sobre él hay una barrita que muestra cuánto le falta.
+  placa verde de hueso): cuando está despierto ataca solo a los bandidos de
+  todo el mapa durante 10 segundos (primero a los que llevan una llama), y
+  luego se duerme otros 10 segundos donde esté. Sobre él hay una barrita que
+  muestra cuánto le falta.
 - Cada 15 bandidos espantados llega un ayudante (hasta 3). Persiguen a los
   bandidos por todo el mapa (primero a los que llevan una llama), les lanzan
   tomates y, si los alcanzan, los espantan del susto. Cuando no hay bandidos
