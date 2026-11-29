@@ -181,8 +181,9 @@ lista de PLATOS.
   pantalla y atrapas los trofeos que caen: balón (1 punto), medallas (2),
   copa y corona (3) y el Balón de Oro (5). Los más valiosos caen menos.
 - Cada 20 puntos subes de nivel: todo cae más rápido y hay más bombas.
-- Si atrapas una bomba, ¡BOOM!: tus puntos y tu nivel vuelven a cero y la
-  pantalla se limpia para empezar de nuevo.
+- Las bombas son escudos del Madrid (blancos, con corona). Si atrapas uno,
+  ¡BOOM!: tus puntos y tu nivel vuelven a cero y la pantalla se limpia para
+  empezar de nuevo.
 - El escudo 🛡 cae de vez en cuando y te protege de una bomba.
 - Se guarda el récord en el dispositivo.
 
