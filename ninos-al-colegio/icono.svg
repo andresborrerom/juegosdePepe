@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="24" fill="#9ad0f5"/>
+  <rect x="0" y="92" width="128" height="36" fill="#8d5a2b"/>
+  <rect x="0" y="92" width="128" height="8" fill="#51cf66"/>
+  <!-- colegio -->
+  <rect x="84" y="56" width="36" height="36" fill="#ffe8cc"/><rect x="82" y="50" width="40" height="7" fill="#e8590c"/>
+  <rect x="88" y="62" width="8" height="7" fill="#74c0fc"/><rect x="100" y="62" width="8" height="7" fill="#74c0fc"/><rect x="97" y="76" width="10" height="16" fill="#8d5a2b"/>
+  <!-- niños -->
+  <g>
+    <rect x="18" y="66" width="12" height="12" fill="#f783ac"/><rect x="18" y="78" width="12" height="7" fill="#1c7ed6"/><circle cx="24" cy="60" r="7" fill="#ffd8b1"/><path d="M17 60 a7 7 0 0 1 14 0" fill="#5c3a1e"/><rect x="20" y="85" width="3" height="7" fill="#ffd8b1"/><rect x="25" y="85" width="3" height="7" fill="#ffd8b1"/><rect x="13" y="68" width="5" height="9" fill="#5f3dc4"/>
+  </g>
+  <g transform="translate(24,0)">
+    <rect x="18" y="66" width="12" height="12" fill="#f783ac"/><rect x="18" y="78" width="12" height="7" fill="#1c7ed6"/><circle cx="24" cy="60" r="7" fill="#c68642"/><path d="M17 60 a7 7 0 0 1 14 0" fill="#1a1a1a"/><rect x="20" y="85" width="3" height="7" fill="#c68642"/><rect x="25" y="85" width="3" height="7" fill="#c68642"/><rect x="13" y="68" width="5" height="9" fill="#5f3dc4"/>
+  </g>
+  <g transform="translate(48,0)">
+    <rect x="18" y="66" width="12" height="12" fill="#f783ac"/><rect x="18" y="78" width="12" height="7" fill="#1c7ed6"/><circle cx="24" cy="60" r="7" fill="#f1c27d"/><path d="M17 60 a7 7 0 0 1 14 0" fill="#e5c04b"/><rect x="20" y="85" width="3" height="7" fill="#f1c27d"/><rect x="25" y="85" width="3" height="7" fill="#f1c27d"/><rect x="13" y="68" width="5" height="9" fill="#5f3dc4"/>
+  </g>
+</svg>

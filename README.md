@@ -20,6 +20,7 @@ Cómo está organizado:
 | `guardian-de-llamas/` | Juego 3: alimenta las llamas y espanta a los bandidos con armas locas |
 | `cocina-de-pepe/` | Juego 4: cocina para los clientes y compra ingredientes nuevos |
 | `calcetin-navideno/` | Juego 5: atrapa trofeos con un calcetín del Barça, sin tocar las bombas |
+| `ninos-al-colegio/` | Juego 6: tipo Lemmings, lleva a los niños del colegio hasta la salida |
 | `iconos/` | El icono de la app (balón sobre franjas blaugrana) |
 | `manifest.json` y `sw.js` | Lo que hace que la web se comporte como app y funcione sin internet |
 | `.github/workflows/pages.yml` | Publica la app automáticamente cada vez que subimos cambios |
@@ -198,3 +199,23 @@ Controles:
 Los números (puntos por nivel, velocidad, cuántas bombas caen, los trofeos y
 sus puntos) están en la sección **"Configuración del juego"** de
 `calcetin-navideno/index.html`.
+
+## Niños al Colegio (idea de Pepe, inspirado en Lemmings)
+
+- Los niños, con camiseta rosada y pantaloneta azul, salen de la casa y
+  caminan derecho sin pensar. Se caen por los huecos, se mojan en el agua y
+  rebotan en las paredes. Hay que llevar a suficientes hasta el colegio.
+- Tú no los mueves: eliges un oficio abajo y tocas a un niño:
+  - 🚧 Bloquear: se para y los demás dan la vuelta. Tócalo otra vez para
+    que vuelva a caminar.
+  - ⛏ Cavar: hace un hueco hacia abajo. En el acero no se puede.
+  - 🧱 Construir: pone 12 ladrillos y hace una escalera.
+  - ☂ Paracaídas: cae despacio; sin él, una caída grande los manda a casa.
+- Cada nivel tiene una cantidad limitada de cada oficio.
+- Hay 3 niveles: El puente, El túnel y El río grande. Los botones de abajo
+  permiten acelerar (⏩) y reiniciar el nivel (↻).
+
+**Para que Pepe diseñe niveles**: en `ninos-al-colegio/index.html`, la lista
+NIVELES tiene cada nivel dibujado con letras, 30 columnas por 35 filas:
+`#` tierra, `=` acero, `~` agua, `E` la casa, `S` el colegio y espacio para el
+aire. Se copia un nivel, se cambian las letras y los oficios, y listo.

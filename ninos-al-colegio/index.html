@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0b1a3a">
+  <link rel="manifest" href="../manifest.json">
+  <link rel="apple-touch-icon" href="../iconos/apple-touch-icon.png">
+  <title>Niños al Colegio · Juegos Locos de Pepe</title>
+  <style>
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      background: #0b1a3a;
+      overflow: hidden;
+      touch-action: none;
+      -webkit-user-select: none; user-select: none;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    #juego { display: block; margin: 0 auto; background: #9ad0f5; touch-action: none; }
+    #volver {
+      position: fixed; top: calc(env(safe-area-inset-top) + 8px); left: 10px; z-index: 2;
+      color: #fff; text-decoration: none; background: rgba(0,0,0,0.45);
+      padding: 6px 12px; border-radius: 999px; font-size: 14px; font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <a id="volver" href="../index.html">◀ Juegos</a>
+  <canvas id="juego"></canvas>
+
+  <script>
+  // =====================================================================
+  //  NIÑOS AL COLEGIO - versión 1  (inspirado en Lemmings, 1991)
+  //  Idea de Pepe. Hecho por Pepe, Andrés y Claude.
+  //
+  //  Los niños salen de la casa y caminan derecho, sin pensar. Tú no los
+  //  mueves: tocas a un niño y le das un oficio para que ayude a los demás:
+  //    🚧 Bloquear: se para y los demás dan la vuelta.
+  //    ⛏ Cavar: hace un hueco hacia abajo.
+  //    🧱 Construir: levanta una escalera de ladrillos.
+  //    ☂ Paracaídas: cae despacito y no se lastima.
+  //  Hay que llevar a suficientes niños hasta el colegio.
+  // =====================================================================
+
+  const canvas = document.getElementById('juego');
+  const ctx = canvas.getContext('2d');
+  const ANCHO = 600;
+  const ALTO = 800;
+  let escala = 1;
+
+  function ajustarTamano() {
+    escala = Math.min(window.innerWidth / ANCHO, window.innerHeight / ALTO);
+    canvas.width = ANCHO * escala * devicePixelRatio;
+    canvas.height = ALTO * escala * devicePixelRatio;
+    canvas.style.width = (ANCHO * escala) + 'px';
+    canvas.style.height = (ALTO * escala) + 'px';
+    canvas.style.marginTop = ((window.innerHeight - ALTO * escala) / 2) + 'px';
+    ctx.setTransform(escala * devicePixelRatio, 0, 0, escala * devicePixelRatio, 0, 0);
+  }
+  window.addEventListener('resize', ajustarTamano);
+  ajustarTamano();
+
+  // --- Configuración del juego (¡aquí se puede jugar con los números!) -----
+  const TILE = 20;                    // cada letra del mapa mide 20 píxeles
+  const ARRIBA = 100;                 // el mapa empieza debajo de la barra de arriba
+  const VELOCIDAD_NINO = 0.8;         // píxeles por cuadro al caminar
+  const VELOCIDAD_CAIDA = 2.5;
+  const VELOCIDAD_PARACAIDAS = 0.7;
+  const CAIDA_MAXIMA = 200;           // si caen más que esto sin paracaídas, se raspan y vuelven a casa
+  const TIEMPO_ENTRE_NINOS = 110;     // cuadros entre niño y niño que sale de la casa
+  const LADRILLOS_POR_ESCALERA = 12;  // cuántos ladrillos pone un constructor
+  const CUADROS_POR_LADRILLO = 14;
+  const CUADROS_POR_PALADA = 10;      // qué tan rápido cava
+
+  // Cada nivel es un dibujo hecho con letras (30 columnas x 35 filas):
+  //   '#' tierra (se puede cavar)   '=' acero (no se puede cavar)   '~' agua (¡peligro!)
+  //   'E' la casa, por donde entran los niños   'S' el colegio, adonde tienen que llegar
+  //   ' ' aire.  ¡Pepe puede dibujar niveles nuevos aquí!
+  const NIVELES = [
+    { nombre: 'El puente', ninos: 10, necesarios: 6, oficios: { bloquear: 1, cavar: 1, construir: 2, paracaidas: 1 }, pista: 'Hay un río. Toca a un niño en la orilla y dale "Construir".', mapa:
+      [
+        '=                            =',
+        '=                            =',
+        '=                            =',
+        '=                            =',
+        '=                            =',
+        '=  E                         =',
+        '=                            =',
+        '=                            =',
+        '=                            =',
+        '=                            =',
+        '=                            =',
+        '=                        S   =',
+        '=###########      ###########=',
+        '=###########      ###########=',
+        '=###########      ###########=',
+        '=###########      ###########=',
+        '=###########      ###########=',
+        '=###########      ###########=',
+        '=###########      ###########=',
+        '=###########      ###########=',
+        '=###########      ###########=',
+        '=###########      ###########=',
+        '=###########      ###########=',
+        '=###########      ###########=',
+        '=###########      ###########=',
+        '=###########      ###########=',
+        '=###########      ###########=',
+        '=###########      ###########=',
+        '=###########      ###########=',
+        '=###########      ###########=',
+        '=###########      ###########=',
+        '=###########~~~~~~###########=',
+        '=###########~~~~~~###########=',
+        '=###########~~~~~~###########=',
+        '=###########~~~~~~###########='
+      ] },
+    { nombre: 'El túnel', ninos: 10, necesarios: 6, oficios: { bloquear: 1, cavar: 2, construir: 1, paracaidas: 2 }, pista: 'El colegio está bajo tierra. Solo se puede cavar donde no hay acero.', mapa:
+      [
+        '=                            =',
+        '=                            =',
+        '=                   =        =',
+        '=                   =        =',
+        '=  E                =        =',
+        '=                   =        =',
+        '=                   =        =',
+        '=                   =        =',
+        '=                   =        =',
+        '=############################=',
+        '=############################=',
+        '=############################=',
+        '=############################=',
+        '========######================',
+        '=                            =',
+        '=                            =',
+        '=                            =',
+        '=                            =',
+        '=                       S    =',
+        '=############################=',
+        '=############################=',
+        '=############################=',
+        '=############################=',
+        '=############################=',
+        '=############################=',
+        '=############################=',
+        '=############################=',
+        '=############################=',
+        '=############################=',
+        '=############################=',
+        '=############################=',
+        '=############################=',
+        '=############################=',
+        '=############################=',
+        '=############################='
+      ] },
+    { nombre: 'El río grande', ninos: 12, necesarios: 7, oficios: { bloquear: 2, cavar: 1, construir: 3, paracaidas: 9 }, pista: 'Bloquea a los demás mientras uno construye. Al final hay una caída enorme: ¡paracaídas!', mapa:
+      [
+        '=                            =',
+        '=                            =',
+        '=                            =',
+        '=  E                         =',
+        '=                            =',
+        '=                            =',
+        '=                            =',
+        '=                            =',
+        '=                            =',
+        '=                            =',
+        '=########        #####       =',
+        '=########        #####       =',
+        '=########        #####       =',
+        '=########        #####       =',
+        '=########        #####       =',
+        '=########        #####       =',
+        '=########        #####       =',
+        '=########        #####       =',
+        '=########        #####       =',
+        '=########        #####       =',
+        '=########        #####       =',
+        '=########        #####       =',
+        '=########        #####       =',
+        '=########        #####       =',
+        '=########        #####    S  =',
+        '=########        ############=',
+        '=########        ############=',
+        '=########        ############=',
+        '=########        ############=',
+        '=########        ############=',
+        '=########~~~~~~~~############=',
+        '=########~~~~~~~~############=',
+        '=########~~~~~~~~############=',
+        '=########~~~~~~~~############=',
+        '=########~~~~~~~~############='
+      ] }
+  ];
+
+  const OFICIOS = [
+    { id: 'bloquear',   nombre: 'Bloquear',   icono: '🚧' },
+    { id: 'cavar',      nombre: 'Cavar',      icono: '⛏' },
+    { id: 'construir',  nombre: 'Construir',  icono: '🧱' },
+    { id: 'paracaidas', nombre: 'Paracaídas', icono: '☂' }
+  ];
+
+  // --- Estado --------------------------------------------------------------------
+  let nivelActual = 0;
+  let mapa = [];            // copia del mapa del nivel, que se puede modificar (cavar, construir)
+  let casa = { c: 0, r: 0 };
+  let colegio = { c: 0, r: 0 };
+  let ninos = [];
+  let oficiosDisponibles = {};
+  let oficioElegido = 'construir';
+  let porSalir = 0;
+  let salieron = 0;
+  let perdidos = 0;
+  let contadorSalida = 0;
+  let rapido = false;
+  let cuadros = 0;
+  let avisos = [];
+  let particulas = [];
+  let estado = 'inicio';   // 'inicio', 'jugando', 'ganaste', 'perdiste', 'final'
+
+  function cargarNivel(n) {
+    nivelActual = n;
+    const nivel = NIVELES[n];
+    mapa = nivel.mapa.map(fila => fila.split(''));
+    for (let r = 0; r < mapa.length; r++) for (let c = 0; c < mapa[r].length; c++) {
+      if (mapa[r][c] === 'E') { casa = { c, r }; mapa[r][c] = ' '; }
+      if (mapa[r][c] === 'S') { colegio = { c, r }; mapa[r][c] = ' '; }
+    }
+    ninos = [];
+    oficiosDisponibles = Object.assign({}, nivel.oficios);
+    porSalir = nivel.ninos;
+    salieron = 0; perdidos = 0;
+    contadorSalida = 60;
+    rapido = false;
+    avisos = []; particulas = [];
+    estado = 'jugando';
+    mostrarAviso(nivel.pista, ANCHO / 2, 250, '#0b1a3a', 240);
+  }
+
+  function mostrarAviso(texto, x, y, color, tiempo) {
+    avisos.push({ texto, x: Math.max(120, Math.min(ANCHO - 120, x)), y, color, tiempo: tiempo || 70 });
+  }
+  function explotar(x, y, color, cantidad) {
+    for (let i = 0; i < cantidad; i++) {
+      const a = Math.random() * Math.PI * 2, v = 1 + Math.random() * 2.5;
+      particulas.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1, color, tiempo: 25 + Math.random() * 15 });
+    }
+  }
+
+  // --- El mapa ---------------------------------------------------------------------
+  function tile(c, r) {
+    if (r < 0 || r >= mapa.length || c < 0 || c >= mapa[0].length) return '=';
+    return mapa[r][c];
+  }
+  function solidoEn(x, y) {           // ¿hay suelo en este píxel?
+    const t = tile(Math.floor(x / TILE), Math.floor((y - ARRIBA) / TILE));
+    return t === '#' || t === '=' || t === '+';
+  }
+  function aguaEn(x, y) {
+    return tile(Math.floor(x / TILE), Math.floor((y - ARRIBA) / TILE)) === '~';
+  }
+  function colegioEn(x, y) {
+    const c = Math.floor(x / TILE), r = Math.floor((y - ARRIBA) / TILE);
+    return c === colegio.c && (r === colegio.r || r === colegio.r + 1);
+  }
+
+  // --- Los niños ---------------------------------------------------------------------
+  function crearNino() {
+    ninos.push({
+      x: casa.c * TILE + TILE / 2, y: ARRIBA + casa.r * TILE + TILE,   // (x, y) son los pies
+      dir: 1,
+      estado: 'cayendo',   // 'caminando', 'cayendo', 'bloqueando', 'cavando', 'construyendo', 'saliendo', 'fuera'
+      paracaidas: false,
+      caida: 0,
+      ladrillos: 0, contador: 0,
+      paso: Math.random() * 10,
+      pelo: ['#2b1d0e', '#5c3a1e', '#1a1a1a', '#8d5524', '#e5c04b'][Math.floor(Math.random() * 5)],
+      piel: ['#ffd8b1', '#f1c27d', '#c68642', '#8d5524'][Math.floor(Math.random() * 4)],
+      tiempo: 0
+    });
+  }
+
+  function darOficio(n, oficio) {
+    if (n.estado === 'saliendo' || n.estado === 'fuera') return false;
+    if (oficio === 'paracaidas') {
+      if (n.paracaidas) return false;
+      n.paracaidas = true;
+      return true;
+    }
+    if (n.estado === 'bloqueando' || n.estado === 'cavando' || n.estado === 'construyendo') return false;
+    if (n.estado === 'cayendo') return false;   // en el aire no se puede
+    if (oficio === 'bloquear') { n.estado = 'bloqueando'; return true; }
+    if (oficio === 'cavar') {
+      if (!solidoEn(n.x, n.y + 1) || tile(Math.floor(n.x / TILE), Math.floor((n.y + 1 - ARRIBA) / TILE)) === '=') { mostrarAviso('Aquí no se puede cavar', n.x, n.y - 40, '#c92a2a'); return false; }
+      n.estado = 'cavando'; n.contador = 0; return true;
+    }
+    if (oficio === 'construir') { n.estado = 'construyendo'; n.ladrillos = 0; n.contador = 0; return true; }
+    return false;
+  }
+
+  function perderNino(n, motivo) {
+    n.estado = 'fuera';
+    perdidos++;
+    mostrarAviso(motivo, n.x, n.y - 40, '#c92a2a');
+    explotar(n.x, n.y - 10, '#74c0fc', 10);
+  }
+
+  function actualizarNino(n) {
+    n.tiempo++;
+    if (n.estado === 'fuera') return;
+    if (n.estado === 'saliendo') { if (n.tiempo > 30) { n.estado = 'fuera'; } return; }
+
+    // ¿Llegó al colegio?
+    if (colegioEn(n.x, n.y - 5) && n.estado !== 'cayendo') {
+      n.estado = 'saliendo'; n.tiempo = 0;
+      salieron++;
+      mostrarAviso('¡Llegó! 🎒', n.x, n.y - 40, '#2b8a3e');
+      explotar(n.x, n.y - 10, '#ffd43b', 12);
+      return;
+    }
+    // ¿Cayó al agua?
+    if (aguaEn(n.x, n.y - 4)) { perderNino(n, '¡Splash! Se mojó y volvió a casa'); return; }
+
+    if (n.estado === 'bloqueando') return;
+
+    if (n.estado === 'cavando') {
+      n.contador++;
+      if (n.contador >= CUADROS_POR_PALADA) {
+        n.contador = 0;
+        const c = Math.floor(n.x / TILE), r = Math.floor((n.y + 1 - ARRIBA) / TILE);
+        if (tile(c, r) === '#' || tile(c, r) === '+') {
+          mapa[r][c] = ' ';
+          explotar(n.x, n.y + 10, '#8d5a2b', 4);
+          n.y += TILE;
+        } else {
+          n.estado = 'caminando';   // llegó a acero o al aire: deja de cavar
+        }
+      }
+      return;
+    }
+
+    if (n.estado === 'construyendo') {
+      n.contador++;
+      if (n.contador >= CUADROS_POR_LADRILLO) {
+        n.contador = 0;
+        const c = Math.floor(n.x / TILE), r = Math.floor((n.y - 1 - ARRIBA) / TILE);
+        const subir = n.ladrillos % 2 === 1;   // un ladrillo plano, uno hacia arriba, y así
+        const cd = c + n.dir, rd = subir ? r : r + 1;
+        // rd es la fila donde va el ladrillo (justo bajo los pies futuros)
+        if (tile(cd, rd) !== ' ' || (subir && tile(cd, rd - 1) !== ' ')) {
+          n.estado = 'caminando'; n.dir = -n.dir;   // chocó con algo: da la vuelta
+          return;
+        }
+        mapa[rd][cd] = '+';
+        n.x = cd * TILE + TILE / 2;
+        n.y = ARRIBA + rd * TILE;
+        n.ladrillos++;
+        if (n.ladrillos >= LADRILLOS_POR_ESCALERA) { n.estado = 'caminando'; mostrarAviso('¡Escalera lista!', n.x, n.y - 40, '#e8590c'); }
+      }
+      return;
+    }
+
+    // Caer o caminar
+    if (!solidoEn(n.x, n.y + 1)) {
+      if (n.estado !== 'cayendo') { n.estado = 'cayendo'; n.caida = 0; }
+      const v = n.paracaidas ? VELOCIDAD_PARACAIDAS : VELOCIDAD_CAIDA;
+      n.y += v; n.caida += v;
+      if (solidoEn(n.x, n.y + 1)) {
+        // Aterriza: acomodar los pies justo sobre el suelo
+        n.y = Math.floor((n.y + 1 - ARRIBA) / TILE) * TILE + ARRIBA;
+        if (n.caida > CAIDA_MAXIMA && !n.paracaidas) { perderNino(n, '¡Ay! Se raspó y volvió a casa'); return; }
+        n.estado = 'caminando';
+        // El paracaídas se gasta solo cuando de verdad lo salvó de una caída grande
+        if (n.paracaidas && n.caida > CAIDA_MAXIMA) { n.paracaidas = false; mostrarAviso('¡Uf! Paracaídas usado', n.x, n.y - 40, '#1971c2'); }
+      }
+      return;
+    }
+
+    // Caminando
+    n.estado = 'caminando';
+    const adelanteX = n.x + n.dir * 6;
+    // ¿Hay un bloqueador adelante?
+    for (const otro of ninos) {
+      if (otro !== n && otro.estado === 'bloqueando' && Math.abs(otro.y - n.y) < 12 && Math.abs(otro.x - adelanteX) < 8) { n.dir = -n.dir; return; }
+    }
+    if (solidoEn(adelanteX, n.y - 2)) {
+      // Hay pared: ¿es un escalón de un solo tile? Entonces sube. Si no, da la vuelta.
+      if (!solidoEn(adelanteX, n.y - TILE - 2) && !solidoEn(adelanteX, n.y - TILE - 12)) {
+        n.y -= TILE; n.x += n.dir * 4;
+      } else {
+        n.dir = -n.dir;
+      }
+      return;
+    }
+    n.x += n.dir * VELOCIDAD_NINO;
+    n.paso += 0.25;
+  }
+
+  // --- Controles ---------------------------------------------------------------------
+  const BARRA_Y = 724;
+  function botonesOficios() {
+    return OFICIOS.map((o, i) => ({ oficio: o, x: 12 + i * 118, y: BARRA_Y + 8, ancho: 110, alto: 60 }));
+  }
+  const BOTON_RAPIDO = { x: 486, y: BARRA_Y + 8, ancho: 50, alto: 60 };
+  const BOTON_REINICIAR = { x: 542, y: BARRA_Y + 8, ancho: 50, alto: 60 };
+  function dentro(p, b) { return p.x >= b.x && p.x <= b.x + b.ancho && p.y >= b.y && p.y <= b.y + b.alto; }
+
+  function tocar(p) {
+    if (estado === 'inicio') { cargarNivel(0); return; }
+    if (estado === 'ganaste') { if (nivelActual + 1 < NIVELES.length) cargarNivel(nivelActual + 1); else estado = 'final'; return; }
+    if (estado === 'perdiste') { cargarNivel(nivelActual); return; }
+    if (estado === 'final') { estado = 'inicio'; return; }
+    for (const b of botonesOficios()) if (dentro(p, b)) { oficioElegido = b.oficio.id; return; }
+    if (dentro(p, BOTON_RAPIDO)) { rapido = !rapido; return; }
+    if (dentro(p, BOTON_REINICIAR)) { cargarNivel(nivelActual); return; }
+    // ¿Tocó a un niño? Elegimos el más cercano al dedo
+    let mejor = null, mejorD = 26;
+    for (const n of ninos) {
+      if (n.estado === 'fuera' || n.estado === 'saliendo') continue;
+      const d = Math.hypot(n.x - p.x, n.y - 12 - p.y);
+      if (d < mejorD) { mejorD = d; mejor = n; }
+    }
+    if (!mejor) return;
+    if (mejor.estado === 'bloqueando') { mejor.estado = 'caminando'; mostrarAviso('¡A caminar!', mejor.x, mejor.y - 40, '#2b8a3e'); return; }
+    if (oficiosDisponibles[oficioElegido] <= 0) { mostrarAviso('No te quedan de ese oficio', p.x, p.y - 30, '#c92a2a'); return; }
+    if (darOficio(mejor, oficioElegido)) {
+      oficiosDisponibles[oficioElegido]--;
+      const o = OFICIOS.find(o => o.id === oficioElegido);
+      mostrarAviso(o.icono + ' ' + o.nombre, mejor.x, mejor.y - 40, '#0b1a3a');
+    }
+  }
+
+  function posicionJuego(xPantalla, yPantalla) {
+    const rect = canvas.getBoundingClientRect();
+    return { x: (xPantalla - rect.left) / escala, y: (yPantalla - rect.top) / escala };
+  }
+  canvas.addEventListener('mousedown', (e) => tocar(posicionJuego(e.clientX, e.clientY)));
+  canvas.addEventListener('touchstart', (e) => { e.preventDefault(); tocar(posicionJuego(e.touches[0].clientX, e.touches[0].clientY)); }, { passive: false });
+  window.addEventListener('keydown', (e) => {
+    const n = parseInt(e.key, 10);
+    if (n >= 1 && n <= 4) oficioElegido = OFICIOS[n - 1].id;
+    if (e.key === 'f' || e.key === 'F') rapido = !rapido;
+    if (e.key === 'r' || e.key === 'R') cargarNivel(nivelActual);
+    if ((e.key === ' ' || e.key === 'Enter') && estado !== 'jugando') tocar({ x: 0, y: 0 });
+  });
+
+  // --- ACTUALIZAR -------------------------------------------------------------------------
+  function actualizar() {
+    cuadros++;
+    for (const a of avisos) { a.y -= 0.4; a.tiempo--; }
+    avisos = avisos.filter(a => a.tiempo > 0);
+    for (const p of particulas) { p.x += p.vx; p.y += p.vy; p.vy += 0.12; p.tiempo--; }
+    particulas = particulas.filter(p => p.tiempo > 0);
+    if (estado !== 'jugando') return;
+
+    const veces = rapido ? 3 : 1;
+    for (let v = 0; v < veces; v++) {
+      contadorSalida--;
+      if (contadorSalida <= 0 && porSalir > 0) { crearNino(); porSalir--; contadorSalida = TIEMPO_ENTRE_NINOS; }
+      for (const n of ninos) actualizarNino(n);
+    }
+
+    // ¿Terminó el nivel?
+    const nivel = NIVELES[nivelActual];
+    const activos = ninos.filter(n => n.estado !== 'fuera').length;
+    if (salieron >= nivel.necesarios && activos === 0 && porSalir === 0) estado = 'ganaste';
+    else if (porSalir === 0 && activos === 0 && salieron < nivel.necesarios) estado = 'perdiste';
+    else if (porSalir === 0 && salieron < nivel.necesarios && activos > 0 && salieron + activos < nivel.necesarios) estado = 'perdiste';
+  }
+
+  // --- DIBUJAR -----------------------------------------------------------------------------
+  function dibujar() {
+    // Cielo
+    const grad = ctx.createLinearGradient(0, 0, 0, ALTO);
+    grad.addColorStop(0, '#9ad0f5'); grad.addColorStop(1, '#d9f0ff');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, ANCHO, ALTO);
+    // Nubes
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    for (let i = 0; i < 4; i++) {
+      const x = ((cuadros * 0.2 + i * 170) % (ANCHO + 120)) - 60, y = 140 + i * 45;
+      ctx.beginPath(); ctx.arc(x, y, 18, 0, Math.PI * 2); ctx.arc(x + 20, y - 8, 22, 0, Math.PI * 2); ctx.arc(x + 42, y, 16, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Mapa
+    if (estado !== 'inicio' && estado !== 'final') {
+      for (let r = 0; r < mapa.length; r++) for (let c = 0; c < mapa[r].length; c++) {
+        const t = mapa[r][c], x = c * TILE, y = ARRIBA + r * TILE;
+        if (t === '#') {
+          ctx.fillStyle = '#8d5a2b'; ctx.fillRect(x, y, TILE, TILE);
+          ctx.fillStyle = 'rgba(0,0,0,0.08)'; ctx.fillRect(x + 4, y + 8, 5, 4); ctx.fillRect(x + 12, y + 14, 4, 3);
+          if (tile(c, r - 1) === ' ') { ctx.fillStyle = '#51cf66'; ctx.fillRect(x, y, TILE, 6); }
+        } else if (t === '=') {
+          ctx.fillStyle = '#868e96'; ctx.fillRect(x, y, TILE, TILE);
+          ctx.strokeStyle = '#495057'; ctx.lineWidth = 2; ctx.strokeRect(x + 2, y + 2, TILE - 4, TILE - 4);
+        } else if (t === '+') {
+          ctx.fillStyle = '#e8590c'; ctx.fillRect(x, y, TILE, TILE);
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y + 9, TILE, 2); ctx.fillRect(x + 9, y, 2, 9); ctx.fillRect(x + 4, y + 11, 2, 9);
+        } else if (t === '~') {
+          ctx.fillStyle = '#339af0'; ctx.fillRect(x, y, TILE, TILE);
+          if (tile(c, r - 1) === ' ') { ctx.fillStyle = '#a5d8ff'; ctx.fillRect(x, y + Math.sin(cuadros / 10 + c) * 2 + 2, TILE, 3); }
+        }
+      }
+      dibujarCasa(casa.c * TILE + TILE / 2, ARRIBA + casa.r * TILE + TILE);
+      dibujarColegio(colegio.c * TILE + TILE / 2, ARRIBA + colegio.r * TILE + TILE);
+      for (const n of ninos) if (n.estado !== 'fuera') dibujarNino(n);
+    }
+
+    for (const p of particulas) {
+      ctx.globalAlpha = Math.min(1, p.tiempo / 15);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+    }
+    ctx.globalAlpha = 1;
+
+    // Barra de arriba
+    ctx.fillStyle = '#0b1a3a';
+    ctx.fillRect(0, 0, ANCHO, ARRIBA);
+    const nivel = NIVELES[nivelActual];
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#ffd43b';
+    ctx.font = 'bold 22px system-ui, sans-serif';
+    ctx.fillText('Nivel ' + (nivelActual + 1) + ': ' + nivel.nombre, 20, 60);
+    ctx.fillStyle = '#c9d4ff';
+    ctx.font = '15px system-ui, sans-serif';
+    ctx.fillText('En casa: ' + porSalir + '   Perdidos: ' + perdidos, 20, 86);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = salieron >= nivel.necesarios ? '#8ce99a' : '#ffffff';
+    ctx.font = 'bold 22px system-ui, sans-serif';
+    ctx.fillText('🎒 ' + salieron + ' / ' + nivel.necesarios, ANCHO - 20, 60);
+    ctx.fillStyle = '#c9d4ff';
+    ctx.font = '15px system-ui, sans-serif';
+    ctx.fillText('llegaron al colegio / necesarios', ANCHO - 20, 86);
+
+    // Barra de abajo con los oficios
+    ctx.fillStyle = '#0b1a3a';
+    ctx.fillRect(0, BARRA_Y, ANCHO, ALTO - BARRA_Y);
+    for (const b of botonesOficios()) {
+      const elegido = oficioElegido === b.oficio.id;
+      const quedan = oficiosDisponibles[b.oficio.id] || 0;
+      ctx.fillStyle = elegido ? '#ffd43b' : (quedan > 0 ? '#1e3a6e' : '#13213f');
+      dibujarRectanguloRedondo(b.x, b.y, b.ancho, b.alto, 10);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '26px system-ui, sans-serif';
+      ctx.globalAlpha = quedan > 0 ? 1 : 0.4;
+      ctx.fillStyle = '#000';
+      ctx.fillText(b.oficio.icono, b.x + 28, b.y + 30);
+      ctx.fillStyle = elegido ? '#0b1a3a' : '#ffffff';
+      ctx.font = 'bold 14px system-ui, sans-serif';
+      ctx.fillText(b.oficio.nombre, b.x + 72, b.y + 22);
+      ctx.font = 'bold 18px system-ui, sans-serif';
+      ctx.fillText('x' + quedan, b.x + 72, b.y + 44);
+      ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = rapido ? '#ffd43b' : '#1e3a6e';
+    dibujarRectanguloRedondo(BOTON_RAPIDO.x, BOTON_RAPIDO.y, BOTON_RAPIDO.ancho, BOTON_RAPIDO.alto, 10);
+    ctx.fillStyle = rapido ? '#0b1a3a' : '#fff';
+    ctx.font = 'bold 20px system-ui, sans-serif';
+    ctx.fillText('⏩', BOTON_RAPIDO.x + 25, BOTON_RAPIDO.y + 30);
+    ctx.fillStyle = '#1e3a6e';
+    dibujarRectanguloRedondo(BOTON_REINICIAR.x, BOTON_REINICIAR.y, BOTON_REINICIAR.ancho, BOTON_REINICIAR.alto, 10);
+    ctx.fillStyle = '#fff';
+    ctx.fillText('↻', BOTON_REINICIAR.x + 25, BOTON_REINICIAR.y + 30);
+
+    // Avisos
+    for (const a of avisos) {
+      ctx.globalAlpha = Math.min(1, a.tiempo / 20);
+      ctx.fillStyle = a.color;
+      ctx.font = 'bold 18px system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.strokeText(a.texto, a.x, a.y);
+      ctx.fillText(a.texto, a.x, a.y);
+      ctx.globalAlpha = 1;
+    }
+
+    // Pantallas
+    if (estado !== 'jugando') {
+      ctx.fillStyle = 'rgba(11, 26, 58, 0.85)';
+      ctx.fillRect(0, 0, ANCHO, ALTO);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffd43b';
+      ctx.font = 'bold 42px system-ui, sans-serif';
+      let titulo = '🎒 Niños al Colegio', lineas = [], pie = 'Toca o haz clic para empezar';
+      if (estado === 'inicio') {
+        lineas = [
+          'Los niños salen de la casa y caminan derecho,',
+          'sin pensar. ¡Tú tienes que ayudarlos a llegar!',
+          'Elige un oficio abajo y toca a un niño:',
+          '🚧 Bloquear: se para y los demás dan la vuelta.',
+          '⛏ Cavar: hace un hueco hacia abajo (no en acero).',
+          '🧱 Construir: levanta una escalera de ladrillos.',
+          '☂ Paracaídas: cae despacio y no se lastima.',
+          'Toca a un bloqueador otra vez para que camine.',
+          'Si caen al agua o de muy alto, vuelven a casa.'
+        ];
+      } else if (estado === 'ganaste') {
+        titulo = '¡Llegaron al colegio!';
+        lineas = ['Llegaron ' + salieron + ' de ' + nivel.ninos + ' niños.', 'Perdidos: ' + perdidos];
+        pie = nivelActual + 1 < NIVELES.length ? 'Toca para el siguiente nivel' : 'Toca para ver el final';
+      } else if (estado === 'perdiste') {
+        titulo = 'Faltaron niños...';
+        lineas = ['Llegaron ' + salieron + ', y hacían falta ' + nivel.necesarios + '.', 'Pista: ' + nivel.pista];
+        pie = 'Toca para intentarlo otra vez';
+      } else if (estado === 'final') {
+        titulo = '🏫 ¡Todos en clase!';
+        lineas = ['Pasaste los ' + NIVELES.length + ' niveles.', 'Pepe: dibuja niveles nuevos con letras en el código.'];
+        pie = 'Toca para volver a empezar';
+      }
+      ctx.fillText(titulo, ANCHO / 2, ALTO / 2 - 170);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '20px system-ui, sans-serif';
+      lineas.forEach((t, i) => ctx.fillText(t, ANCHO / 2, ALTO / 2 - 100 + i * 32));
+      ctx.fillStyle = '#c9d4ff';
+      ctx.font = '22px system-ui, sans-serif';
+      ctx.fillText(pie, ANCHO / 2, ALTO / 2 + 230);
+    }
+  }
+
+  // Un niño con uniforme: camiseta rosada, pantaloneta azul y mochila
+  function dibujarNino(n) {
+    const x = n.x, y = n.y;   // y = pies
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(n.dir, 1);
+    const caminando = n.estado === 'caminando';
+    const piernas = caminando ? Math.sin(n.paso) * 3 : 0;
+    // Paracaídas
+    if (n.paracaidas && n.estado === 'cayendo') {
+      ctx.fillStyle = '#ff6b6b';
+      ctx.beginPath(); ctx.arc(0, -36, 14, Math.PI, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(0, -36, 14, Math.PI * 1.3, Math.PI * 1.7); ctx.lineTo(0, -36); ctx.fill();
+      ctx.strokeStyle = '#495057'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(-13, -36); ctx.lineTo(0, -18); ctx.lineTo(13, -36); ctx.stroke();
+    }
+    // Mochila (atrás)
+    ctx.fillStyle = '#5f3dc4';
+    ctx.fillRect(-9, -17, 5, 9);
+    // Piernas y zapatos
+    ctx.fillStyle = n.piel;
+    ctx.fillRect(-4 + piernas, -7, 3, 5); ctx.fillRect(1 - piernas, -7, 3, 5);
+    ctx.fillStyle = '#222';
+    ctx.fillRect(-5 + piernas, -2, 5, 2); ctx.fillRect(0 - piernas, -2, 5, 2);
+    // Pantaloneta azul
+    ctx.fillStyle = '#1c7ed6';
+    ctx.fillRect(-5, -11, 10, 5);
+    // Camiseta rosada
+    ctx.fillStyle = '#f783ac';
+    ctx.fillRect(-5, -20, 10, 9);
+    // Brazos
+    ctx.fillStyle = n.piel;
+    if (n.estado === 'bloqueando') { ctx.fillRect(-10, -19, 5, 2); ctx.fillRect(5, -19, 5, 2); }
+    else if (n.estado === 'construyendo' || n.estado === 'cavando') { ctx.fillRect(4, -16 + Math.sin(n.tiempo / 3) * 3, 5, 2); }
+    else { ctx.fillRect(-7, -18, 2, 6); ctx.fillRect(5, -18, 2, 6); }
+    // Cabeza y pelo
+    ctx.fillStyle = n.piel;
+    ctx.beginPath(); ctx.arc(0, -25, 5.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = n.pelo;
+    ctx.beginPath(); ctx.arc(0, -26, 5.5, Math.PI, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#222';
+    ctx.fillRect(2, -26, 1.5, 1.5);
+    // Herramienta
+    if (n.estado === 'cavando') { ctx.fillStyle = '#868e96'; ctx.fillRect(5, -8 + Math.sin(n.tiempo / 3) * 3, 6, 2); }
+    if (n.estado === 'construyendo') { ctx.fillStyle = '#e8590c'; ctx.fillRect(7, -16 + Math.sin(n.tiempo / 3) * 3, 5, 3); }
+    if (n.estado === 'bloqueando') { ctx.fillStyle = '#ffd43b'; ctx.font = 'bold 9px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.scale(n.dir, 1); ctx.fillText('ALTO', 0, -34); }
+    ctx.restore();
+  }
+
+  function dibujarCasa(x, y) {
+    ctx.fillStyle = '#fff3bf';
+    ctx.fillRect(x - 24, y - 30, 48, 30);
+    ctx.fillStyle = '#e03131';
+    ctx.beginPath(); ctx.moveTo(x - 30, y - 30); ctx.lineTo(x, y - 54); ctx.lineTo(x + 30, y - 30); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#8d5a2b';
+    ctx.fillRect(x - 6, y - 18, 12, 18);
+    ctx.fillStyle = '#0b1a3a';
+    ctx.font = 'bold 11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText('CASA', x, y - 34 + 0);
+  }
+
+  function dibujarColegio(x, y) {
+    ctx.fillStyle = '#ffe8cc';
+    ctx.fillRect(x - 30, y - 44, 60, 44);
+    ctx.fillStyle = '#e8590c';
+    ctx.fillRect(x - 34, y - 50, 68, 8);
+    ctx.fillStyle = '#74c0fc';
+    for (const wx of [-22, -6, 10]) ctx.fillRect(x + wx, y - 38, 12, 10);
+    ctx.fillStyle = '#8d5a2b';
+    ctx.fillRect(x - 8, y - 22, 16, 22);
+    ctx.fillStyle = '#ffd43b';
+    ctx.beginPath(); ctx.moveTo(x, y - 62); ctx.lineTo(x + 4, y - 54); ctx.lineTo(x - 4, y - 54); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#0b1a3a';
+    ctx.font = 'bold 10px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText('COLEGIO', x, y - 26);
+  }
+
+  function dibujarRectanguloRedondo(x, y, ancho, alto, radio) {
+    ctx.beginPath();
+    ctx.moveTo(x + radio, y);
+    ctx.lineTo(x + ancho - radio, y);
+    ctx.quadraticCurveTo(x + ancho, y, x + ancho, y + radio);
+    ctx.lineTo(x + ancho, y + alto - radio);
+    ctx.quadraticCurveTo(x + ancho, y + alto, x + ancho - radio, y + alto);
+    ctx.lineTo(x + radio, y + alto);
+    ctx.quadraticCurveTo(x, y + alto, x, y + alto - radio);
+    ctx.lineTo(x, y + radio);
+    ctx.quadraticCurveTo(x, y, x + radio, y);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // --- EL BUCLE DEL JUEGO -------------------------------------------------
+  function bucle() {
+    actualizar();
+    dibujar();
+    requestAnimationFrame(bucle);
+  }
+  bucle();
+  </script>
+</body>
+</html>

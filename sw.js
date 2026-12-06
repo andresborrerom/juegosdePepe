@@ -1,6 +1,6 @@
 // Service worker: guarda una copia de los juegos para jugar sin internet.
 // Cuando cambiamos algo, subimos el número de VERSION para que se actualice.
-const VERSION = 'juegos-locos-v32';
+const VERSION = 'juegos-locos-v33';
 const ARCHIVOS = [
   './',
   './index.html',
@@ -18,7 +18,9 @@ const ARCHIVOS = [
   './cocina-de-pepe/icono.svg',
   './calcetin-navideno/index.html',
   './calcetin-navideno/icono.svg',
-  './calcetin-navideno/celebracion.jpg'
+  './calcetin-navideno/celebracion.jpg',
+  './ninos-al-colegio/index.html',
+  './ninos-al-colegio/icono.svg'
 ];
 
 self.addEventListener('install', (e) => {
