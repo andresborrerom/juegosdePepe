@@ -21,6 +21,7 @@ Cómo está organizado:
 | `cocina-de-pepe/` | Juego 4: cocina para los clientes y compra ingredientes nuevos |
 | `calcetin-navideno/` | Juego 5: atrapa trofeos con un calcetín del Barça, sin tocar las bombas |
 | `ninos-al-colegio/` | Juego 6: tipo Lemmings, lleva a los niños del colegio hasta la salida |
+| `embolille/` | Juego 7: batalla de siete contra siete, contra la máquina o contra un amigo |
 | `iconos/` | El icono de la app (balón sobre franjas blaugrana) |
 | `manifest.json` y `sw.js` | Lo que hace que la web se comporte como app y funcione sin internet |
 | `.github/workflows/pages.yml` | Publica la app automáticamente cada vez que subimos cambios |
@@ -219,3 +220,35 @@ sus puntos) están en la sección **"Configuración del juego"** de
 NIVELES tiene cada nivel dibujado con letras, 30 columnas por 35 filas:
 `#` tierra, `=` acero, `~` agua, `E` la casa, `S` el colegio y espacio para el
 aire. Se copia un nivel, se cambian las letras y los oficios, y listo.
+
+## Embolille (idea de Pepe)
+
+- Dos equipos, Mango y Mora, con los mismos siete personajes. En el carril hay
+  un círculo: avanza hacia la meta del equipo que tenga más gente adentro. Si
+  llega al otro lado, ese equipo gana. A los 3 minutos gana el que vaya más
+  adelante.
+- Al tocar Jugar se escoge Máquina o Amigo. Con un amigo, juegan los dos en la
+  misma pantalla. Contra la máquina hay tres niveles: Fácil, Normal y Difícil.
+- Siempre pelean los siete, pero tú manejas solo a los que ya desbloqueaste. Se
+  empieza con el puerco espín. Cada personaje ataca y tiene un poder:
+  1. Puerco espín: lanza púas y se hace bolita
+  2. Thor: lanza chispas y hace una tormenta de rayos (80 monedas)
+  3. Inventor: va a caballo, tira tuercas y arma catapultas (200)
+  4. Rockero: lanza ondas y deja mareados a los enemigos (400)
+  5. Búfalo: da cabezazos y embiste a todos (650)
+  6. Cocinero: tira tomates y cura a su equipo con comida (950)
+  7. Teletransportador: aparece detrás de un enemigo y lo golpea (1400)
+- Monedas: 10 por cada enemigo que tumbas, 2 si lo tumba tu equipo, 30 por
+  ganar y 10 por perder.
+- Las monedas y los personajes se guardan en el dispositivo.
+
+Controles:
+- **iPhone / iPad:** palanca a la izquierda y botones de Atacar y Poder a la
+  derecha. Con un amigo, cada uno tiene los suyos.
+- **PC contra la máquina:** flechas o WASD para moverse, espacio para atacar y
+  E para el poder.
+- **PC con un amigo:** el jugador 1 usa WASD, F y G. El jugador 2 usa las
+  flechas, K y L.
+
+Los números (precios, vida, velocidad, monedas y niveles) están en las listas
+CH, PAY y LEVEL, al principio de `embolille/index.html`.
